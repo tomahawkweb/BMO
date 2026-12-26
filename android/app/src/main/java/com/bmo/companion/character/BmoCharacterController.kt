@@ -14,6 +14,7 @@ data class CharacterSnapshot(
     val speechEnergy: Float = 0f,
     val status: String = "Sleeping",
     val face: BmoCue = BmoCue.None,
+    val mood: BmoState = BmoState.Idle,
 )
 
 class BmoCharacterController(
@@ -27,6 +28,7 @@ class BmoCharacterController(
     private var conversational = BmoState.Idle
     private var jokeCue = false
     private var heldFace = BmoCue.None
+    private var mood = BmoState.Idle
 
     fun beginJoke() {
         jokeCue = true
@@ -57,12 +59,16 @@ class BmoCharacterController(
             CompanionEvents.EMOTION_HAPPY,
             CompanionEvents.EMOTION_CONFUSED,
             CompanionEvents.EMOTION_SAD,
-            -> if (!jokeCue) showOverlay(CompanionEvents.stateFor(event) ?: return, detail)
+            -> {
+                mood = CompanionEvents.stateFor(event) ?: mood
+                if (!jokeCue) showOverlay(mood, detail)
+            }
             CompanionEvents.CONVERSATION_STARTED,
             CompanionEvents.SYSTEM_WAKE,
             -> wake(detail)
             CompanionEvents.SYSTEM_SLEEP -> {
                 clearJoke()
+                mood = BmoState.Idle
                 settleJob?.cancel()
                 overlayJob?.cancel()
                 conversational = BmoState.Sleeping
@@ -83,12 +89,14 @@ class BmoCharacterController(
             }
             CompanionEvents.CONVERSATION_FINISHED -> {
                 if (finishJoke()) return
+                mood = BmoState.Idle
                 conversational = BmoState.Idle
                 setState(BmoState.Idle, detail.ifBlank { "Here with you" }, viseme = 0, energy = 0f)
             }
             else -> {
                 val next = CompanionEvents.stateFor(event) ?: return
                 conversational = next
+                if (next == BmoState.Speaking) overlayJob?.cancel()
                 setState(next, detail.ifBlank { labelFor(next) })
             }
         }
@@ -145,6 +153,7 @@ class BmoCharacterController(
             speechEnergy = if (state == BmoState.Speaking) energy else 0f,
             status = status,
             face = face,
+            mood = mood,
         )
     }
 

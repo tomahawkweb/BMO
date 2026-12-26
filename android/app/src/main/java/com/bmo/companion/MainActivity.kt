@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ensureMicPermission(startTalkAfter = false)
         maybeReciteQuotes(intent)
+        applyPreview(intent)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         maybeReciteQuotes(intent)
+        applyPreview(intent)
     }
 
     override fun onStop() {
@@ -64,6 +66,22 @@ class MainActivity : ComponentActivity() {
         viewModel.onForeground()
     }
 
+    private fun applyPreview(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_PREVIEW_CLEAR, false)) {
+            viewModel.previewFace(null)
+            intent.removeExtra(EXTRA_PREVIEW_CLEAR)
+        }
+        intent.getStringExtra(EXTRA_PREVIEW_FACE)?.let { name ->
+            viewModel.previewFace(name)
+            intent.removeExtra(EXTRA_PREVIEW_FACE)
+        }
+        intent.getStringExtra(EXTRA_PREVIEW_EVENT)?.let { event ->
+            viewModel.previewEvent(event)
+            intent.removeExtra(EXTRA_PREVIEW_EVENT)
+        }
+    }
+
     private fun maybeReciteQuotes(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_RECITE_QUOTES, false) == true) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -74,6 +92,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_RECITE_QUOTES = "recite_quotes"
+        const val EXTRA_PREVIEW_FACE = "preview_face"
+        const val EXTRA_PREVIEW_EVENT = "preview_event"
+        const val EXTRA_PREVIEW_CLEAR = "preview_clear"
     }
 
     private fun beginTalk() {

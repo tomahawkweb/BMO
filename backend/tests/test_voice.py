@@ -44,6 +44,9 @@ def test_spoken_text_drops_links_and_keeps_the_source() -> None:
 def test_closed_phonemes_map_to_a_closed_mouth() -> None:
     assert viseme_for_phoneme("m") == 1
     assert viseme_for_phoneme("ɑ") == 2
+    assert viseme_for_phoneme("w") == 4
+    assert viseme_for_phoneme("i") == 3
+    assert viseme_for_phoneme("ˈ") == 0
     assert viseme_for_phoneme("") == 0
 
 

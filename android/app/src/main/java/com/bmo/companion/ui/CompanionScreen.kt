@@ -72,6 +72,7 @@ fun CompanionScreen(
 ) {
     val ui by viewModel.ui.collectAsState()
     val character by viewModel.character.snapshot.collectAsState()
+    val previewFace by viewModel.previewFace.collectAsState()
     val activity = LocalContext.current as? Activity
     var layoutInfo by remember { mutableStateOf(WindowLayoutInfo(emptyList())) }
     LaunchedEffect(activity) {
@@ -107,8 +108,9 @@ fun CompanionScreen(
             Row(Modifier.fillMaxSize()) {
                 CharacterPane(
                     ui = ui,
-                    status = character.status,
+                    status = previewFace ?: character.status,
                     snapshot = character,
+                    previewFace = previewFace,
                     onTalk = onTalk,
                     onSettings = viewModel::toggleSettings,
                     onRetry = viewModel::connect,
@@ -136,8 +138,9 @@ fun CompanionScreen(
             Row(Modifier.fillMaxSize()) {
                 CharacterPane(
                     ui = ui,
-                    status = character.status,
+                    status = previewFace ?: character.status,
                     snapshot = character,
+                    previewFace = previewFace,
                     onTalk = onTalk,
                     onSettings = viewModel::toggleSettings,
                     onRetry = viewModel::connect,
@@ -164,8 +167,9 @@ fun CompanionScreen(
         } else {
             CharacterPane(
                 ui = ui,
-                status = character.status,
+                status = previewFace ?: character.status,
                 snapshot = character,
+                previewFace = previewFace,
                 onTalk = onTalk,
                 onSettings = viewModel::toggleSettings,
                 onRetry = viewModel::connect,
@@ -214,6 +218,7 @@ private fun CharacterPane(
     ui: CompanionUi,
     status: String,
     snapshot: com.bmo.companion.character.CharacterSnapshot,
+    previewFace: String? = null,
     onTalk: () -> Unit,
     onSettings: () -> Unit,
     onRetry: () -> Unit,
@@ -222,7 +227,7 @@ private fun CharacterPane(
 ) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier.background(BmoBody)) {
-        BmoCharacterView(snapshot, Modifier.fillMaxSize())
+        BmoCharacterView(snapshot, Modifier.fillMaxSize(), previewFace)
         Text(
             status,
             color = Ink,

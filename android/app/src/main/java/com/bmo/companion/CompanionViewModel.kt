@@ -16,6 +16,7 @@ import com.bmo.companion.data.SpeechPlayer
 import com.bmo.companion.data.VisemeEvent
 import com.bmo.companion.data.VoiceRecorder
 import com.bmo.companion.data.WakePhrases
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +73,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         ),
     )
     val ui: StateFlow<CompanionUi> = mutableUi.asStateFlow()
+    private val mutablePreviewFace = MutableStateFlow<String?>(null)
+    val previewFace: StateFlow<String?> = mutablePreviewFace.asStateFlow()
 
     private var conversationId = ""
     private var visemeJob: Job? = null
@@ -248,6 +251,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                     speaking = false,
                 )
                 character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 mutableUi.value = mutableUi.value.copy(
                     quoting = false,
@@ -265,6 +270,24 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun previewFace(name: String?) {
+        mutablePreviewFace.value = name?.takeIf { it.isNotBlank() }
+    }
+
+    fun previewEvent(event: String) {
+        when (event) {
+            "joke.think" -> {
+                character.beginJoke()
+                character.handle(CompanionEvents.VOICE_PROCESSING, "Joke")
+            }
+            "joke.after" -> {
+                character.beginJoke()
+                character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
+            }
+            else -> character.handle(event, event)
+        }
+    }
+
     fun stopQuotes() {
         quoteJob?.cancel()
         quoteJob = null
@@ -277,6 +300,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             quoting = false,
             speaking = false,
             notice = "Here with you",
+            error = "",
         )
         character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
         syncWake()

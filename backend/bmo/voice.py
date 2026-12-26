@@ -25,22 +25,40 @@ PHONEME_VISEMES = {
     "p": VISEME_CLOSED,
     "f": VISEME_TEETH,
     "v": VISEME_TEETH,
+    "θ": VISEME_TEETH,
+    "ð": VISEME_TEETH,
+    "s": VISEME_TEETH,
+    "z": VISEME_TEETH,
+    "ʃ": VISEME_TEETH,
+    "ʒ": VISEME_TEETH,
+    "t": VISEME_TEETH,
+    "d": VISEME_TEETH,
     "w": VISEME_ROUND,
     "u": VISEME_ROUND,
     "ʊ": VISEME_ROUND,
     "o": VISEME_ROUND,
     "ɔ": VISEME_ROUND,
+    "r": VISEME_ROUND,
+    "ɹ": VISEME_ROUND,
     "i": VISEME_WIDE,
     "ɪ": VISEME_WIDE,
     "e": VISEME_WIDE,
     "ɛ": VISEME_WIDE,
     "æ": VISEME_WIDE,
+    "j": VISEME_WIDE,
     "a": VISEME_OPEN,
     "ɑ": VISEME_OPEN,
     "ʌ": VISEME_OPEN,
     "ə": VISEME_OPEN,
+    "ɜ": VISEME_OPEN,
+    "ɒ": VISEME_OPEN,
+    "h": VISEME_OPEN,
+    "k": VISEME_OPEN,
+    "g": VISEME_OPEN,
+    "ɡ": VISEME_OPEN,
     "l": VISEME_SMILE,
     "n": VISEME_SMILE,
+    "ŋ": VISEME_SMILE,
 }
 
 
@@ -149,7 +167,9 @@ def speak_with_timing(home: BmoHome, text: str) -> tuple[bytes, list[dict]]:
             return _apply_volume(wav, volume), energy_visemes(wav)
         wav = _pcm_wav(bytes(frames), sample_rate)
         wav = _apply_volume(wav, volume)
-        if not visemes:
+        if visemes:
+            visemes = apply_viseme_energy(wav, visemes)
+        else:
             visemes = energy_visemes(wav)
         return wav, visemes
     finally:
@@ -216,9 +236,18 @@ def _load_voice(piper_voice_cls, voice_path: Path):
 
 def _synthesize_chunks(voice, spoken: str, length_scale: float):
     try:
-        return voice.synthesize(spoken, length_scale=length_scale)
+        from piper_tts.config import SynthesisConfig
+
+        return voice.synthesize(
+            spoken,
+            syn_config=SynthesisConfig(length_scale=length_scale),
+            include_alignments=True,
+        )
     except TypeError:
-        return voice.synthesize(spoken)
+        try:
+            return voice.synthesize(spoken, length_scale=length_scale)
+        except TypeError:
+            return voice.synthesize(spoken)
 
 
 def _synthesize_wav(voice, spoken: str, handle, length_scale: float) -> None:
@@ -232,28 +261,51 @@ def _chunk_visemes(chunk, sample_rate: int, elapsed_samples: int) -> list[dict]:
     alignments = getattr(chunk, "phoneme_alignments", None) or []
     events = []
     cursor = elapsed_samples
+    skip = {"ˈ", "ˌ", "ː", "ʲ"}
     for item in alignments:
         phoneme = str(getattr(item, "phoneme", "") or "")
         samples = int(getattr(item, "num_samples", 0) or 0)
-        events.append(
-            {
-                "time_ms": int(cursor * 1000 / max(sample_rate, 1)),
-                "viseme": viseme_for_phoneme(phoneme),
-                "energy": 0.6,
-            }
-        )
+        if phoneme.strip() not in skip:
+            events.append(
+                {
+                    "time_ms": int(cursor * 1000 / max(sample_rate, 1)),
+                    "viseme": viseme_for_phoneme(phoneme),
+                    "energy": 0.6,
+                }
+            )
         cursor += samples
     return events
 
 
 def viseme_for_phoneme(phoneme: str) -> int:
     token = (phoneme or "").strip().lower()
-    if not token or token in {"_", "#", "^", "$", " ", "|"}:
+    if not token or token in {"_", "#", "^", "$", " ", "|", "ˈ", "ˌ", "ː", "ʲ", "?", ".", ",", "!", ";", ":"}:
         return VISEME_REST
     for char in token:
         if char in PHONEME_VISEMES:
             return PHONEME_VISEMES[char]
     return VISEME_OPEN
+
+
+def apply_viseme_energy(wav_bytes: bytes, visemes: list[dict], window_ms: int = 40) -> list[dict]:
+    windows = energy_visemes(wav_bytes, window_ms=window_ms)
+    if not visemes:
+        return windows
+    timed = []
+    for event in visemes:
+        time_ms = int(event.get("time_ms") or 0)
+        energy = 0.0
+        for window in windows:
+            if int(window["time_ms"]) <= time_ms:
+                energy = float(window["energy"])
+            else:
+                break
+        viseme = int(event.get("viseme") or 0)
+        timed.append({"time_ms": time_ms, "viseme": viseme, "energy": round(max(energy, 0.18 if viseme else 0.0), 3)})
+    if not timed or timed[-1]["viseme"] != VISEME_REST:
+        end_ms = int(windows[-1]["time_ms"]) if windows else (timed[-1]["time_ms"] if timed else 0)
+        timed.append({"time_ms": end_ms, "viseme": VISEME_REST, "energy": 0.0})
+    return timed
 
 
 def _pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
