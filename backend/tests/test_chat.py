@@ -7,7 +7,7 @@ from bmo.chat_store import open_latest, start_conversation
 from bmo.db import init_db
 from bmo.home import BmoHome, ensure_layout
 from bmo.main import create_app
-from bmo.prompt import conversation_messages, greeting, recent_history, system_prompt
+from bmo.prompt import conversation_messages, greeting, local_prompt, recent_history, system_prompt
 from bmo.sse_parse import iter_content_deltas
 from sqlalchemy.orm import Session
 
@@ -140,6 +140,20 @@ def test_long_history_keeps_only_the_recent_turns() -> None:
     assert all(item["content"] != "old turn 0" for item in trimmed)
     prompt = conversation_messages(history, "Daniel")
     assert prompt[-1]["content"] == "tell me a joke"
+
+
+def test_cloud_history_keeps_more_of_the_current_talk() -> None:
+    history = [{"role": "user", "content": "old turn {}".format(index)} for index in range(20)]
+    history.append({"role": "user", "content": "what did I ask first?"})
+    prompt = conversation_messages(history, "Daniel", cloud=True)
+    spoken = [item["content"] for item in prompt if item["role"] == "user"]
+    assert "old turn 0" in spoken
+    assert spoken[-1] == "what did I ask first?"
+    local = local_prompt(prompt)
+    local_spoken = [item["content"] for item in local if item["role"] == "user"]
+    assert "old turn 0" not in local_spoken
+    assert local_spoken[-1] == "what did I ask first?"
+    assert len(local_spoken) <= 8
 
 
 def test_database_keeps_a_started_thread(tmp_path: Path) -> None:

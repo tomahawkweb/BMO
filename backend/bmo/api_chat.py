@@ -15,7 +15,7 @@ from bmo.chat_store import add_message, messages_for, open_latest, start_convers
 from bmo.db import Conversation
 from bmo.events import companion_event
 from bmo.memory_store import add_memory, list_memories, memory_enabled, memory_note
-from bmo.prompt import conversation_messages, split_emotion
+from bmo.prompt import conversation_messages, reply_emotion
 from bmo.tools import (
     fetch_joke,
     fetch_news,
@@ -163,8 +163,9 @@ def _events(
         user_name(request.app.state.home),
         remembered,
         "\n\n".join(note for note in notes if note),
+        cloud=bool(getattr(request.app.state.runtime, "uses_cloud", False)),
     )
-    yield from _generate(request, conversation_id, prompt, " ".join(spoken).strip())
+    yield from _generate(request, conversation_id, prompt, " ".join(spoken).strip(), user_text)
 
 
 def _generate(
@@ -172,6 +173,7 @@ def _generate(
     conversation_id: str,
     prompt: list[dict],
     fallback: str = "",
+    user_text: str = "",
 ) -> Iterator[str]:
     runtime = request.app.state.runtime
     if runtime.snapshot().status != "ready":
@@ -202,7 +204,7 @@ def _generate(
         yield _sse("companion", companion_event("system.error", detail=str(exc)))
         yield _sse("error", {"detail": str(exc)})
         return
-    text, emotion = split_emotion("".join(parts).strip())
+    text, emotion = reply_emotion("".join(parts).strip(), user_text)
     if not text and fallback:
         text = fallback
     message_id = ""

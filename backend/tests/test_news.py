@@ -60,6 +60,8 @@ def test_a_briefing_request_is_news_and_weather_is_not() -> None:
     assert plan.asks_weather is False
     quiet = plan_turn("What is 2 plus 2?")
     assert quiet.asks_news is False
+    personal = plan_turn("I got good news today.")
+    assert personal.asks_news is False
 
 
 def test_a_named_category_narrows_the_briefing() -> None:

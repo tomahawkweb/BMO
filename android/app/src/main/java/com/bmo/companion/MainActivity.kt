@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ensureMicPermission(startTalkAfter = false)
         maybeReciteQuotes(intent)
+        maybeReciteChristmas(intent)
+        maybeAskText(intent)
         applyPreview(intent)
         setContent {
             MaterialTheme(
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         maybeReciteQuotes(intent)
+        maybeReciteChristmas(intent)
+        maybeAskText(intent)
         applyPreview(intent)
     }
 
@@ -90,8 +94,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun maybeReciteChristmas(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_RECITE_CHRISTMAS, false) == true) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            viewModel.reciteChristmas()
+            intent.removeExtra(EXTRA_RECITE_CHRISTMAS)
+        }
+    }
+
+    private fun maybeAskText(intent: Intent?) {
+        val spoken = intent?.getStringExtra(EXTRA_ASK_TEXT)?.trim().orEmpty()
+        if (spoken.isNotEmpty()) {
+            viewModel.askFromDebug(spoken)
+            intent?.removeExtra(EXTRA_ASK_TEXT)
+        }
+    }
+
     companion object {
         const val EXTRA_RECITE_QUOTES = "recite_quotes"
+        const val EXTRA_RECITE_CHRISTMAS = "recite_christmas"
+        const val EXTRA_ASK_TEXT = "ask_text"
         const val EXTRA_PREVIEW_FACE = "preview_face"
         const val EXTRA_PREVIEW_EVENT = "preview_event"
         const val EXTRA_PREVIEW_CLEAR = "preview_clear"

@@ -42,7 +42,7 @@ PROVIDERS = {
             "kind": "cloud",
             "enabled": False,
             "endpoint": "https://api.openai.com/v1",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
         },
     ],
 }

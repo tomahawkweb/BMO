@@ -11,6 +11,8 @@ import java.util.concurrent.TimeUnit
 
 data class ChatMessage(val id: String, val role: String, val content: String)
 
+data class ChatTurn(val text: String, val emotion: String)
+
 data class Conversation(val id: String, val messages: List<ChatMessage>)
 
 data class VisemeEvent(val timeMs: Int, val viseme: Int, val energy: Float)
@@ -85,18 +87,19 @@ class BmoApi(private var baseUrl: String) {
         onToken: (String) -> Unit,
         onCompanion: (String, String) -> Unit,
         onError: (String) -> Unit,
-    ): String {
+    ): ChatTurn {
         val request = Request.Builder()
             .url("$baseUrl/api/conversations/$conversationId/messages")
             .post(JSONObject().put("content", content).toString().toRequestBody(JSON))
             .build()
         val assembled = StringBuilder()
+        var emotion = ""
         var failure = ""
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("BMO could not answer.")
             }
-            val source = response.body?.source() ?: return ""
+            val source = response.body?.source() ?: return ChatTurn("", "")
             var event = "message"
             while (!source.exhausted()) {
                 val line = source.readUtf8Line() ?: break
@@ -125,6 +128,7 @@ class BmoApi(private var baseUrl: String) {
                                     assembled.clear()
                                     assembled.append(done)
                                 }
+                                emotion = payload.optString("emotion")
                             }
                         }
                     }
@@ -135,7 +139,7 @@ class BmoApi(private var baseUrl: String) {
         if (reply.isBlank() && failure.isNotBlank()) {
             throw IllegalStateException(failure)
         }
-        return reply
+        return ChatTurn(reply, emotion.trim())
     }
 
     fun speak(text: String): SpokenReply {

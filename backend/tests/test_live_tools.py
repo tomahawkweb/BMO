@@ -4,11 +4,12 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
-from bmo.cloud_runtime import choose_runtime
+from bmo.cloud_runtime import FallbackRuntime, _request_body, choose_runtime
 from bmo.home import BmoHome, ensure_layout, read_json
 from bmo.main import create_app
 from bmo.runtime import LlamaCppRuntime
 from bmo.secrets import key_status, secret
+from bmo.settings_store import update_settings
 from bmo.tools import ToolResult, fetch_joke, plan_turn, resolve_weather_place, select_categories
 
 
@@ -73,6 +74,83 @@ def test_secrets_stay_out_of_status_and_providers(tmp_path: Path) -> None:
     assert "secret-groq" not in str(providers)
     assert any(item["name"] == "groq" for item in providers["providers"])
     assert isinstance(choose_runtime(home), LlamaCppRuntime)
+
+
+def test_openai_luna_is_used_when_cloud_is_on(tmp_path: Path) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    (home.config_dir / "secrets.json").write_text(
+        '{"openai_api_key": "secret-openai"}\n',
+        encoding="utf-8",
+    )
+    update_settings(home, {"cloud_enabled": True})
+    runtime = choose_runtime(home)
+    assert isinstance(runtime, FallbackRuntime)
+    assert runtime.primary.model == "gpt-6-luna"
+    assert runtime.snapshot().model == "gpt-6-luna"
+    assert "secret-openai" not in str(runtime.snapshot())
+    body = _request_body("openai", "gpt-6-luna", [{"role": "user", "content": "Hello"}])
+    assert body["model"] == "gpt-6-luna"
+    assert body["max_completion_tokens"] == 400
+    assert body["reasoning_effort"] == "none"
+    assert "max_tokens" not in body
+
+
+def test_cloud_failure_falls_back_to_the_local_model(tmp_path: Path) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+
+    class BrokenCloud:
+        uses_cloud = True
+
+        def snapshot(self):
+            class Snap:
+                status = "ready"
+                model = "gpt-6-luna"
+                detail = "Cloud model ready."
+
+            return Snap()
+
+        def ensure_started(self):
+            return None
+
+        def stream(self, messages):
+            raise RuntimeError("cloud unavailable")
+            yield "unused"
+
+        def stop(self):
+            return None
+
+    class LocalReady:
+        def __init__(self):
+            self.seen = []
+
+        def snapshot(self):
+            class Snap:
+                status = "ready"
+                model = "local.gguf"
+                detail = "Local model ready."
+
+            return Snap()
+
+        def ensure_started(self):
+            return None
+
+        def stream(self, messages):
+            self.seen = messages
+            yield "Local fallback reply."
+
+        def stop(self):
+            return None
+
+    local = LocalReady()
+    runtime = FallbackRuntime(BrokenCloud(), local)
+    text = "".join(runtime.stream([
+        {"role": "system", "content": "You are BMO."},
+        {"role": "user", "content": "Hello"},
+    ]))
+    assert text == "Local fallback reply."
+    assert local.seen[-1]["content"] == "Hello"
 
 
 def test_live_joke_is_told_from_the_tool(tmp_path: Path, monkeypatch) -> None:

@@ -13,7 +13,7 @@ Surface Duo / Android app          This computer
 -------------------------          -------------
 BMO face and red ask button   ->   FastAPI home service on port 8788
 Hey BMO wake word (Vosk)      ->   Whisper speech-to-text
-Spoken replies                <-   llama.cpp chat + Piper BMO voice
+Spoken replies                <-   GPT-6 Luna or llama.cpp chat + Piper BMO voice
 Settings and server URL            SQLite memory and conversation history
                                    Weather, news, jokes, Wikipedia
 ```
@@ -122,13 +122,13 @@ A healthy reply looks like:
 {"status":"ok","assistant":"BMO","database":"ok","home":"/path/to/BMO"}
 ```
 
-The chat model loads when the first message arrives. The first turn can take longer while `llama-server` starts.
+When cloud chat is off, the local chat model loads when the first message arrives. The first local turn can take longer while `llama-server` starts. When cloud chat is on, GPT-6 Luna answers without loading the local model unless the cloud call fails.
 
 Useful environment variables:
 
 - `BMO_HOME` — use a home folder other than `./BMO`
 - `BMO_HOST` / `BMO_PORT` — override the launcher bind address
-- `NEWSAPI_KEY`, `OPENWEATHER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` — optional keys if they are not stored in `secrets.json`
+- `NEWSAPI_KEY`, `OPENWEATHER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` — optional keys if they are not stored in `secrets.json`. Never commit those values.
 
 ## Android app
 
@@ -181,27 +181,34 @@ A spoken turn works like this:
 2. The home service transcribes the WAV with faster-whisper.
 3. The wake phrase is stripped if it is present.
 4. Local tools may run for weather, news, jokes, memory, or research.
-5. llama.cpp writes a short spoken reply, unless a tool already produced the spoken answer. Jokes are spoken directly from the joke source.
+5. GPT-6 Luna writes a short spoken reply when cloud chat is on and an OpenAI key is stored. If the cloud call fails, llama.cpp writes the reply. Jokes are spoken directly from the joke source.
 6. Piper renders the BMO voice. The phone plays the WAV and moves the mouth from viseme timing.
 
-Conversation history sent to the model is trimmed to the last 8 turns and about 1800 characters, because the local llama context is 2048 tokens.
+When cloud chat is on, conversation history sent to Luna keeps the last 24 turns and about 8000 characters. The local llama.cpp fallback still trims to the last 8 turns and about 1800 characters, because that local context is 2048 tokens.
 
-BMO's system prompt asks for a friendly, short, spoken style and allows an optional ending tag: `[happy]`, `[confused]`, or `[sad]`. Those tags are removed before speech and used as face cues.
+BMO's system prompt asks for a friendly, short, spoken style and allows an optional ending tag: `[happy]`, `[confused]`, `[sad]`, `[surprised]`, `[love]`, `[playful]`, `[angry]`, `[smug]`, or `[dizzy]`. Those tags are removed before speech and used as face cues. If the latest message names a clear feeling, that feeling sets the face even when earlier turns were mixed.
 
 ## Face and character
 
-Until a signed Rive file is published, the Android app draws BMO in Compose and still uses the shared character controller.
+Until a signed Rive file is published, the Android app draws BMO in Compose and still uses the shared character controller. The face screen draws the exported SVG expressions from `android/app/src/main/assets/faces/`.
 
 Current face mapping:
 
-- Idle: open eyes and a smile
-- Listening: listening LED
-- Thinking / processing: thinking state
-- Speaking: open talking mouth
-- Happy or sleeping: closed U-shaped eyes
-- Sad or error: frown
-- Confused: brows
-- Joke: thinking face while the joke is prepared, talking mouth while it is spoken, then a short after-joke face
+- Idle: Rosto-01 smile
+- Listening: Rosto-15
+- Thinking / processing: Rosto-17
+- Happy or sleeping: Rosto-04 closed U-shaped eyes
+- Sad: Rosto-11
+- Confused: Rosto-06
+- Error: Rosto-07
+- Surprised: Rosto-13
+- Love: Rosto-21 heart eyes
+- Playful: Rosto-14 tongue
+- Angry: Rosto-10
+- Smug: Rosto-18
+- Dizzy: Rosto-24 spiral eyes
+- Speaking: mood eyes stay on, and the mouth follows visemes with Rosto-02, Rosto-20, or Rosto-22. Happy speech uses Rosto-23 sparkle eyes. Sad speech uses Rosto-12. Smug and dizzy keep those faces while talking.
+- Joke: Rosto-16 while the joke is prepared, talking mouth while it is spoken, then Rosto-05
 
 Eyes blink. They do not glance back and forth. The mouth moves while speaking.
 
@@ -216,6 +223,12 @@ Shared events live in `shared/companion-events.json`:
 - `emotion.happy`
 - `emotion.confused`
 - `emotion.sad`
+- `emotion.surprised`
+- `emotion.love`
+- `emotion.playful`
+- `emotion.angry`
+- `emotion.smug`
+- `emotion.dizzy`
 - `system.error`
 - `system.sleep`
 - `system.wake`
@@ -238,7 +251,7 @@ Weather without a place uses `home_place`, then `last_weather_place`, then an IP
 
 `GET /api/settings` returns key **status** booleans only. It never returns secret values.
 
-Cloud chat stays off until `cloud_enabled` is true and a Groq or OpenAI key is stored. The local llama.cpp runtime is the default.
+Cloud chat stays off until `cloud_enabled` is true and a Groq or OpenAI key is stored. The default OpenAI model is `gpt-6-luna`. The local llama.cpp runtime remains the default when cloud chat is off, and it is the fallback if a cloud reply fails.
 
 ## Quotes
 

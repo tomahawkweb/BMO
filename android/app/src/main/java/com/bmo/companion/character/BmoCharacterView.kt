@@ -135,7 +135,11 @@ private fun DrawScope.drawBmo(
     val top = layout.top
     val bob = when {
         snapshot.state == BmoState.Sleeping -> bodyH * 0.006f
-        snapshot.state == BmoState.Happy || snapshot.face == BmoCue.JokeAfter -> -bodyH * 0.008f * breath
+        snapshot.state == BmoState.Happy ||
+            snapshot.state == BmoState.Love ||
+            snapshot.state == BmoState.Playful ||
+            snapshot.state == BmoState.Smug ||
+            snapshot.face == BmoCue.JokeAfter -> -bodyH * 0.008f * breath
         else -> -bodyH * 0.004f * breath
     }
 
@@ -173,7 +177,7 @@ private fun DrawScope.drawBmo(
 
     val ledAlpha = when (snapshot.state) {
         BmoState.Sleeping -> 0.28f
-        BmoState.Listening, BmoState.Speaking, BmoState.Error -> 0.45f + 0.55f * breath
+        BmoState.Listening, BmoState.Speaking, BmoState.Error, BmoState.Angry, BmoState.Surprised -> 0.45f + 0.55f * breath
         else -> 1f
     }
     val ledColor = if (snapshot.state == BmoState.Listening) LedListen else Led
@@ -267,6 +271,37 @@ private fun DrawScope.drawFace(
     }
     if (snapshot.state == BmoState.Confused) {
         drawConfusedFace(cx, eyeY, mouthY, eyeGap, faceW, faceH)
+        return
+    }
+    if (snapshot.state == BmoState.Surprised) {
+        drawOpenEye(cx - eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawOpenEye(cx + eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawOpenMouth(cx, mouthY, faceW * 0.12f, faceH * 0.16f, round = 0.95f, wavy = false)
+        return
+    }
+    if (snapshot.state == BmoState.Love) {
+        drawClosedEye(cx - eyeGap, eyeY, faceW)
+        drawClosedEye(cx + eyeGap, eyeY, faceW)
+        drawCurveMouth(cx, mouthY, faceW * 0.16f, faceW * 0.018f, smile = true)
+        return
+    }
+    if (snapshot.state == BmoState.Playful) {
+        drawOpenEye(cx - eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawOpenEye(cx + eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawCurveMouth(cx, mouthY, faceW * 0.16f, faceW * 0.018f, smile = true)
+        drawOval(
+            color = Tongue,
+            topLeft = Offset(cx - faceW * 0.03f, mouthY + faceH * 0.02f),
+            size = Size(faceW * 0.06f, faceH * 0.10f),
+        )
+        return
+    }
+    if (snapshot.state == BmoState.Angry) {
+        drawBrow(cx - eyeGap, eyeY - faceH * 0.16f, faceW, tilt = 1f)
+        drawBrow(cx + eyeGap, eyeY - faceH * 0.16f, faceW, tilt = -1f)
+        drawOpenEye(cx - eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawOpenEye(cx + eyeGap, eyeY, faceW, 1f, snapshot.state)
+        drawCurveMouth(cx, mouthY + faceH * 0.02f, faceW * 0.16f, faceW * 0.018f, smile = false)
         return
     }
 
@@ -519,9 +554,10 @@ private fun DrawScope.drawRestMouth(
 ) {
     val stroke = faceW * 0.018f
     when (state) {
-        BmoState.Happy -> drawCurveMouth(x, y, faceW * 0.18f, stroke, smile = true)
-        BmoState.Sad -> drawCurveMouth(x, y + faceH * 0.02f, faceW * 0.16f, stroke, smile = false)
+        BmoState.Happy, BmoState.Love, BmoState.Playful -> drawCurveMouth(x, y, faceW * 0.18f, stroke, smile = true)
+        BmoState.Sad, BmoState.Angry -> drawCurveMouth(x, y + faceH * 0.02f, faceW * 0.16f, stroke, smile = false)
         BmoState.Error -> drawOpenMouth(x, y, faceW * 0.20f, faceH * 0.16f, round = 0.15f, wavy = true)
+        BmoState.Surprised -> drawOpenMouth(x, y, faceW * 0.12f, faceH * 0.16f, round = 0.95f, wavy = false)
         BmoState.Sleeping -> drawCurveMouth(x, y, faceW * 0.12f, stroke, smile = true)
         else -> drawCurveMouth(x, y, faceW * 0.18f, stroke, smile = true)
     }
@@ -536,7 +572,7 @@ private fun DrawScope.drawTalkMouth(
     mood: BmoState,
 ) {
     if (pose.open < 0.16f) {
-        val smile = mood != BmoState.Sad && mood != BmoState.Error
+        val smile = mood != BmoState.Sad && mood != BmoState.Error && mood != BmoState.Angry
         drawCurveMouth(x, y, faceW * pose.width, faceW * 0.018f, smile = smile)
         return
     }
@@ -546,7 +582,7 @@ private fun DrawScope.drawTalkMouth(
         width = faceW * pose.width,
         height = faceH * pose.height,
         round = pose.round,
-        wavy = mood == BmoState.Sad || mood == BmoState.Error,
+        wavy = mood == BmoState.Sad || mood == BmoState.Error || mood == BmoState.Angry,
     )
 }
 
@@ -559,7 +595,7 @@ private data class MouthPose(
 
 private fun visemePose(viseme: Int, energy: Float, mood: BmoState): MouthPose {
     val punch = energy.coerceIn(0f, 1f)
-    val sad = mood == BmoState.Sad || mood == BmoState.Error
+    val sad = mood == BmoState.Sad || mood == BmoState.Error || mood == BmoState.Angry
     return when (viseme) {
         1 -> MouthPose(width = 0.12f, height = 0.06f + punch * 0.04f, round = 0.2f, open = 0.10f + punch * 0.16f)
         2 -> MouthPose(width = 0.18f + punch * 0.03f, height = 0.16f + punch * 0.12f, round = 0.08f, open = 0.50f + punch * 0.50f)

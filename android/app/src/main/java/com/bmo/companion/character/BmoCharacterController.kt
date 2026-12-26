@@ -59,9 +59,15 @@ class BmoCharacterController(
             CompanionEvents.EMOTION_HAPPY,
             CompanionEvents.EMOTION_CONFUSED,
             CompanionEvents.EMOTION_SAD,
+            CompanionEvents.EMOTION_SURPRISED,
+            CompanionEvents.EMOTION_LOVE,
+            CompanionEvents.EMOTION_PLAYFUL,
+            CompanionEvents.EMOTION_ANGRY,
+            CompanionEvents.EMOTION_SMUG,
+            CompanionEvents.EMOTION_DIZZY,
             -> {
                 mood = CompanionEvents.stateFor(event) ?: mood
-                if (!jokeCue) showOverlay(mood, detail)
+                if (!jokeCue) holdEmotion(mood, detail)
             }
             CompanionEvents.CONVERSATION_STARTED,
             CompanionEvents.SYSTEM_WAKE,
@@ -122,13 +128,9 @@ class BmoCharacterController(
         heldFace = BmoCue.None
     }
 
-    private fun showOverlay(state: BmoState, detail: String) {
+    private fun holdEmotion(state: BmoState, detail: String) {
         overlayJob?.cancel()
         setState(state, detail.ifBlank { labelFor(state) })
-        overlayJob = scope.launch {
-            delay(1400)
-            setState(conversational, labelFor(conversational))
-        }
     }
 
     private fun settleLater(state: BmoState, waitMs: Long, status: String = labelFor(state)) {
@@ -177,5 +179,11 @@ class BmoCharacterController(
         BmoState.Sleeping -> "Sleeping"
         BmoState.Waking -> "Waking up"
         BmoState.Error -> "Something went wrong"
+        BmoState.Surprised -> "Surprised"
+        BmoState.Love -> "Fond"
+        BmoState.Playful -> "Playful"
+        BmoState.Angry -> "Annoyed"
+        BmoState.Smug -> "Smug"
+        BmoState.Dizzy -> "Dizzy"
     }
 }

@@ -34,8 +34,9 @@ internal class BmoFaceLibrary(
         private val names = listOf(
             "Rosto-01", "Rosto-02", "Rosto-03", "Rosto-04", "Rosto-05", "Rosto-06",
             "Rosto-07", "Rosto-08", "Rosto-09", "Rosto-10", "Rosto-11", "Rosto-12",
-            "Rosto-13", "Rosto-14", "Rosto-15", "Rosto-16", "Rosto-17", "Rosto-19",
-            "Rosto-20", "Rosto-21", "Rosto-22", "Rosto-23", "Rosto-25",
+            "Rosto-13", "Rosto-14", "Rosto-15", "Rosto-16", "Rosto-17", "Rosto-18",
+            "Rosto-19", "Rosto-20", "Rosto-21", "Rosto-22", "Rosto-23", "Rosto-24",
+            "Rosto-25",
         )
 
         fun load(context: Context): BmoFaceLibrary {
@@ -149,11 +150,23 @@ internal fun faceNameFor(snapshot: CharacterSnapshot): String = when {
     snapshot.state == BmoState.Happy || snapshot.state == BmoState.Sleeping -> "Rosto-04"
     snapshot.state == BmoState.Sad -> "Rosto-11"
     snapshot.state == BmoState.Error -> "Rosto-07"
+    snapshot.state == BmoState.Surprised -> "Rosto-13"
+    snapshot.state == BmoState.Love -> "Rosto-21"
+    snapshot.state == BmoState.Playful -> "Rosto-14"
+    snapshot.state == BmoState.Angry -> "Rosto-10"
+    snapshot.state == BmoState.Smug -> "Rosto-18"
+    snapshot.state == BmoState.Dizzy -> "Rosto-24"
     snapshot.state == BmoState.Speaking -> when (snapshot.mood) {
-        BmoState.Happy -> "Rosto-04"
+        BmoState.Happy -> "Rosto-23"
         BmoState.Sad -> "Rosto-12"
         BmoState.Confused -> "Rosto-06"
         BmoState.Error -> "Rosto-07"
+        BmoState.Surprised -> "Rosto-13"
+        BmoState.Love -> "Rosto-21"
+        BmoState.Playful -> "Rosto-14"
+        BmoState.Angry -> "Rosto-10"
+        BmoState.Smug -> "Rosto-18"
+        BmoState.Dizzy -> "Rosto-24"
         else -> "Rosto-01"
     }
     else -> "Rosto-01"

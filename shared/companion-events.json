@@ -12,6 +12,12 @@
     "emotion.happy",
     "emotion.confused",
     "emotion.sad",
+    "emotion.surprised",
+    "emotion.love",
+    "emotion.playful",
+    "emotion.angry",
+    "emotion.smug",
+    "emotion.dizzy",
     "system.error",
     "system.sleep",
     "system.wake"
@@ -26,7 +32,13 @@
     "sad": 6,
     "sleeping": 7,
     "waking": 8,
-    "error": 9
+    "error": 9,
+    "surprised": 10,
+    "love": 11,
+    "playful": 12,
+    "angry": 13,
+    "smug": 14,
+    "dizzy": 15
   },
   "eventToState": {
     "conversation.started": "waking",
@@ -38,6 +50,12 @@
     "emotion.happy": "happy",
     "emotion.confused": "confused",
     "emotion.sad": "sad",
+    "emotion.surprised": "surprised",
+    "emotion.love": "love",
+    "emotion.playful": "playful",
+    "emotion.angry": "angry",
+    "emotion.smug": "smug",
+    "emotion.dizzy": "dizzy",
     "system.error": "error",
     "system.sleep": "sleeping",
     "system.wake": "waking"

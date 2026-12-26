@@ -11,6 +11,12 @@ enum class BmoState(val riveValue: Float) {
     Sleeping(7f),
     Waking(8f),
     Error(9f),
+    Surprised(10f),
+    Love(11f),
+    Playful(12f),
+    Angry(13f),
+    Smug(14f),
+    Dizzy(15f),
 }
 
 enum class BmoCue {
@@ -29,6 +35,12 @@ object CompanionEvents {
     const val EMOTION_HAPPY = "emotion.happy"
     const val EMOTION_CONFUSED = "emotion.confused"
     const val EMOTION_SAD = "emotion.sad"
+    const val EMOTION_SURPRISED = "emotion.surprised"
+    const val EMOTION_LOVE = "emotion.love"
+    const val EMOTION_PLAYFUL = "emotion.playful"
+    const val EMOTION_ANGRY = "emotion.angry"
+    const val EMOTION_SMUG = "emotion.smug"
+    const val EMOTION_DIZZY = "emotion.dizzy"
     const val SYSTEM_ERROR = "system.error"
     const val SYSTEM_SLEEP = "system.sleep"
     const val SYSTEM_WAKE = "system.wake"
@@ -42,6 +54,12 @@ object CompanionEvents {
         EMOTION_HAPPY -> BmoState.Happy
         EMOTION_CONFUSED -> BmoState.Confused
         EMOTION_SAD -> BmoState.Sad
+        EMOTION_SURPRISED -> BmoState.Surprised
+        EMOTION_LOVE -> BmoState.Love
+        EMOTION_PLAYFUL -> BmoState.Playful
+        EMOTION_ANGRY -> BmoState.Angry
+        EMOTION_SMUG -> BmoState.Smug
+        EMOTION_DIZZY -> BmoState.Dizzy
         SYSTEM_ERROR -> BmoState.Error
         SYSTEM_SLEEP -> BmoState.Sleeping
         else -> null

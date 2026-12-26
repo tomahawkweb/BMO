@@ -7,26 +7,29 @@ from typing import Iterator
 import httpx
 
 from bmo.home import BmoHome, read_json
-from bmo.runtime import ModelSnapshot
+from bmo.prompt import local_prompt
+from bmo.runtime import LlamaCppRuntime, ModelSnapshot
 from bmo.secrets import secret
 from bmo.sse_parse import iter_content_deltas
 from bmo.settings_store import read_settings
 
 CLOUD_PROVIDERS = {
+    "openai": {
+        "secret": "openai_api_key",
+        "endpoint": "https://api.openai.com/v1",
+        "model": "gpt-6-luna",
+    },
     "groq": {
         "secret": "groq_api_key",
         "endpoint": "https://api.groq.com/openai/v1",
         "model": "llama-3.3-70b-versatile",
     },
-    "openai": {
-        "secret": "openai_api_key",
-        "endpoint": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
-    },
 }
 
 
 class CloudRuntime:
+    uses_cloud = True
+
     def __init__(self, home: BmoHome, provider: str) -> None:
         spec = CLOUD_PROVIDERS[provider]
         configured = _provider_config(home, provider)
@@ -57,35 +60,115 @@ class CloudRuntime:
         key = secret(self.home, self._secret_name)
         if not key:
             raise RuntimeError("The {} key is not stored on this computer yet.".format(self.provider))
-        body = {
-            "model": self.model,
-            "messages": messages,
-            "stream": True,
-            "temperature": 0.7,
-            "max_tokens": 400,
-        }
+        body = _request_body(self.provider, self.model, messages)
         headers = {"Authorization": "Bearer {}".format(key)}
         url = "{}/chat/completions".format(self.endpoint)
         with httpx.Client(timeout=httpx.Timeout(120.0, connect=8.0)) as client:
             with client.stream("POST", url, json=body, headers=headers) as response:
-                response.raise_for_status()
+                if response.status_code >= 400:
+                    detail = response.read().decode("utf-8", errors="replace")
+                    raise RuntimeError(_error_detail(detail) or "The cloud model returned an error.")
                 yield from iter_content_deltas(response.iter_lines())
 
     def stop(self) -> None:
         return None
 
 
-def choose_runtime(home: BmoHome):
-    from bmo.runtime import LlamaCppRuntime
+class FallbackRuntime:
+    """Cloud chat first, then the local llama.cpp model if the cloud call fails."""
 
+    uses_cloud = True
+
+    def __init__(self, primary: CloudRuntime, local: LlamaCppRuntime) -> None:
+        self.primary = primary
+        self.local = local
+        self._using_local = False
+
+    def snapshot(self) -> ModelSnapshot:
+        cloud = self.primary.snapshot()
+        if cloud.status == "ready" and not self._using_local:
+            return ModelSnapshot(
+                status="ready",
+                model=cloud.model,
+                detail="Cloud model ready. Local llama.cpp stays available as fallback.",
+            )
+        local = self.local.snapshot()
+        if local.status == "ready":
+            return local
+        return cloud if cloud.status != "ready" else local
+
+    def ensure_started(self) -> None:
+        try:
+            self.primary.ensure_started()
+            self._using_local = False
+        except Exception:
+            self.local.ensure_started()
+            self._using_local = True
+
+    def stream(self, messages: list[dict]) -> Iterator[str]:
+        if self._using_local:
+            yield from self.local.stream(local_prompt(messages))
+            return
+        yielded = False
+        try:
+            for token in self.primary.stream(messages):
+                yielded = True
+                yield token
+            if not yielded:
+                raise RuntimeError("The cloud model returned an empty reply.")
+        except Exception:
+            if yielded:
+                raise
+            self.local.ensure_started()
+            self._using_local = True
+            yield from self.local.stream(local_prompt(messages))
+
+    def stop(self) -> None:
+        self.primary.stop()
+        self.local.stop()
+
+
+def choose_runtime(home: BmoHome):
+    local = LlamaCppRuntime(home)
     settings = read_settings(home)
     if not settings.get("cloud_enabled"):
-        return LlamaCppRuntime(home)
-    for name in ("groq", "openai"):
+        return local
+    for name in ("openai", "groq"):
         spec = CLOUD_PROVIDERS[name]
         if secret(home, spec["secret"]):
-            return CloudRuntime(home, name)
-    return LlamaCppRuntime(home)
+            return FallbackRuntime(CloudRuntime(home, name), local)
+    return local
+
+
+def _request_body(provider: str, model: str, messages: list[dict]) -> dict:
+    body = {
+        "model": model,
+        "messages": messages,
+        "stream": True,
+        "temperature": 0.7,
+    }
+    if provider == "openai":
+        body["max_completion_tokens"] = 400
+        body["reasoning_effort"] = "none"
+    else:
+        body["max_tokens"] = 400
+    return body
+
+
+def _error_detail(raw: str) -> str:
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    try:
+        import json
+
+        payload = json.loads(text)
+    except ValueError:
+        return text[:300]
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        return str(error.get("message") or text)[:300]
+    return text[:300]
 
 
 def _provider_config(home: BmoHome, name: str) -> dict:

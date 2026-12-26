@@ -270,6 +270,91 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun reciteChristmas() {
+        if (quoteJob?.isActive == true) return
+        quoteJob = viewModelScope.launch {
+            while (!mutableUi.value.connected) {
+                delay(200)
+            }
+            followUpJob?.cancel()
+            lagJob?.cancel()
+            mic.stop()
+            capturingWithMic = false
+            conversationOpen = false
+            processing = true
+            mutableUi.value = mutableUi.value.copy(
+                quoting = true,
+                listening = false,
+                waitingForWake = false,
+                conversationOpen = false,
+                error = "",
+                notice = "Christmas greeting",
+            )
+            try {
+                character.handle(CompanionEvents.EMOTION_HAPPY, "Happy")
+                delay(700)
+                speakAndWait("Hello team!", "Christmas greeting")
+                delay(450)
+                character.handle(CompanionEvents.EMOTION_LOVE, "Fond")
+                delay(700)
+                speakAndWait(
+                    "Daniel wanted to wish you all a Merry Christmas. I am BMO, his personal assistant. I cannot wait to see you all soon.",
+                    "Christmas greeting",
+                )
+                delay(500)
+                character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
+                character.beginJoke()
+                character.handle(CompanionEvents.VOICE_PROCESSING, "Joke")
+                delay(900)
+                character.handle(CompanionEvents.EMOTION_PLAYFUL, "Playful")
+                speakAndWait("Let me tell you a joke.", "Joke")
+                delay(350)
+                speakAndWait(
+                    "Why can't Santa's crew share? Too many elfish habits.",
+                    "Joke",
+                )
+                character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
+                delay(1800)
+                character.handle(CompanionEvents.EMOTION_HAPPY, "Happy")
+                delay(700)
+                speakAndWait("See you next year!", "Christmas greeting")
+                delay(700)
+                mutableUi.value = mutableUi.value.copy(
+                    quoting = false,
+                    notice = "Here with you",
+                    speaking = false,
+                )
+                character.handle(CompanionEvents.CONVERSATION_FINISHED, "Here with you")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableUi.value = mutableUi.value.copy(
+                    quoting = false,
+                    speaking = false,
+                    error = error.message ?: "BMO could not say the Christmas greeting.",
+                    notice = "",
+                )
+                character.handle(CompanionEvents.SYSTEM_ERROR, error.message ?: "")
+            } finally {
+                processing = false
+                if (!mutableUi.value.quoting) {
+                    syncWake()
+                }
+            }
+        }
+    }
+
+    fun askFromDebug(text: String) {
+        val spoken = text.trim()
+        if (spoken.isBlank()) return
+        viewModelScope.launch {
+            while (!mutableUi.value.connected || conversationId.isBlank()) {
+                delay(200)
+            }
+            sendText(spoken, speakReply = true)
+        }
+    }
+
     fun previewFace(name: String?) {
         mutablePreviewFace.value = name?.takeIf { it.isNotBlank() }
     }
@@ -772,7 +857,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                 error = "",
             )
             try {
-                val reply = withContext(Dispatchers.IO) {
+                val turn = withContext(Dispatchers.IO) {
                     api.streamMessage(
                         conversationId = conversationId,
                         content = text,
@@ -805,9 +890,13 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                         },
                     )
                 }
+                val reply = turn.text
                 if (sleeping || token != turnToken) return@launch
                 processing = false
                 lagJob?.cancel()
+                if (turn.emotion.isNotBlank()) {
+                    character.handle("emotion.${turn.emotion}")
+                }
                 if (reply.isBlank()) {
                     mutableUi.value = mutableUi.value.copy(
                         liveText = "",

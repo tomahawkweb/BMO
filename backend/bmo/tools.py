@@ -28,6 +28,10 @@ NEWS_WORD = re.compile(
     r"\b(?:news|headlines?|briefing|current events)\b",
     re.IGNORECASE,
 )
+PERSONAL_NEWS = re.compile(
+    r"\b(?:good|great|bad|sad|happy|wonderful)\s+news\b",
+    re.IGNORECASE,
+)
 JOKE_WORD = re.compile(
     r"\b(?:jokes?|make me laugh|something funny|tell me something funny)\b",
     re.IGNORECASE,
@@ -167,7 +171,7 @@ def plan_turn(text: str) -> TurnPlan:
     if found:
         place = _clean_place(found.group(1))
         asks = True
-    asks_news = NEWS_WORD.search(stripped) is not None
+    asks_news = NEWS_WORD.search(stripped) is not None and PERSONAL_NEWS.search(stripped) is None
     asks_joke = JOKE_WORD.search(stripped) is not None and "no joke" not in stripped.lower()
     topic = None
     researched = RESEARCH_PATTERN.match(stripped)
