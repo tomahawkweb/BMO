@@ -1,0 +1,408 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:44" styleId="0:5" width="480" height="480" name="BMO" id="0:2">
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+        <Fill name="Background">
+            <SolidColor colorValue="FF0E3D3A" name="Color"/>
+        </Fill>
+
+        <Shape x="168" y="188" name="LeftPupil" id="0:56">
+            <Ellipse originX="0.5" originY="0.5" width="22" height="28" name="LeftPupilPath"/>
+            <Fill name="LeftPupilFill">
+                <SolidColor colorValue="FF12332F" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="312" y="188" name="RightPupil" id="0:57">
+            <Ellipse originX="0.5" originY="0.5" width="22" height="28" name="RightPupilPath"/>
+            <Fill name="RightPupilFill">
+                <SolidColor colorValue="FF12332F" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="168" y="184" name="LeftEye" id="0:54">
+            <Ellipse originX="0.5" originY="0.5" width="72" height="86" name="LeftEyePath"/>
+            <Fill name="LeftEyeFill">
+                <SolidColor colorValue="FFE8F7F4" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="312" y="184" name="RightEye" id="0:55">
+            <Ellipse originX="0.5" originY="0.5" width="72" height="86" name="RightEyePath"/>
+            <Fill name="RightEyeFill">
+                <SolidColor colorValue="FFE8F7F4" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="240" y="292" name="Mouth" id="0:58">
+            <Ellipse originX="0.5" originY="0.5" width="54" height="14" name="MouthPath"/>
+            <Fill name="MouthFill">
+                <SolidColor colorValue="FFE8F7F4" name="Color"/>
+            </Fill>
+            <DataBindContext sourcePathIds="0:40-0:43" propertyKey="17" converterId="0:70"/>
+        </Shape>
+        <Shape x="392" y="72" name="Led" id="0:61">
+            <Ellipse originX="0.5" originY="0.5" width="18" height="18" name="LedPath"/>
+            <Fill name="LedFill">
+                <SolidColor colorValue="FFD4894A" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="240" y="240" name="FaceGlow" id="0:53">
+            <Rectangle originX="0.5" originY="0.5" width="400" height="400" cornerRadiusTL="72" linkCornerRadius="true" name="GlowPath"/>
+            <Fill name="GlowFill">
+                <SolidColor colorValue="331F6F68" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="240" y="240" name="Face" id="0:52">
+            <Rectangle originX="0.5" originY="0.5" width="432" height="432" cornerRadiusTL="84" linkCornerRadius="true" name="FacePath"/>
+            <Fill name="FaceFill">
+                <SolidColor colorValue="FF0E3D3A" name="Color"/>
+            </Fill>
+        </Shape>
+        <Shape x="240" y="240" name="CopperRim" id="0:50">
+            <Rectangle originX="0.5" originY="0.5" width="456" height="456" cornerRadiusTL="92" linkCornerRadius="true" name="RimPath"/>
+            <Fill name="RimFill">
+                <SolidColor colorValue="FFD4894A" name="Color"/>
+            </Fill>
+        </Shape>
+
+        <StateMachine name="BmoMachine" id="0:7">
+            <StateMachineLayer name="Mood" id="0:8">
+                <AnyState x="40" y="-160">
+                    <StateTransition stateToId="0:10" duration="180">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:11" duration="180">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:12" duration="180">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="2"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:13" duration="120">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="3"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:14" duration="160">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="4"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:15" duration="160">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="5"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:16" duration="180">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="6"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:17" duration="220">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="7"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:18" duration="160">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="8"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:19" duration="160">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:40-0:41" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="9"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnyState>
+                <ExitState x="520" y="-160"/>
+                <EntryState>
+                    <StateTransition stateToId="0:10"/>
+                </EntryState>
+                <AnimationState x="160" y="40" animationId="0:20" id="0:10"/>
+                <AnimationState x="280" y="40" animationId="0:21" id="0:11"/>
+                <AnimationState x="400" y="40" animationId="0:22" id="0:12"/>
+                <AnimationState x="160" y="140" animationId="0:23" id="0:13"/>
+                <AnimationState x="280" y="140" animationId="0:24" id="0:14"/>
+                <AnimationState x="400" y="140" animationId="0:25" id="0:15"/>
+                <AnimationState x="160" y="240" animationId="0:26" id="0:16"/>
+                <AnimationState x="280" y="240" animationId="0:27" id="0:17"/>
+                <AnimationState x="400" y="240" animationId="0:28" id="0:18"/>
+                <AnimationState x="280" y="340" animationId="0:29" id="0:19"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <LinearAnimation loopValue="loop" duration="120" name="Idle" id="0:20">
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="240" interpolationType="linear"/>
+                    <KeyFrameDouble value="234" interpolationType="linear" frame="60"/>
+                    <KeyFrameDouble value="240" interpolationType="linear" frame="120"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" interpolationType="hold" frame="96"/>
+                    <KeyFrameDouble value="0.08" interpolationType="linear" frame="102"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="108"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" interpolationType="hold" frame="96"/>
+                    <KeyFrameDouble value="0.08" interpolationType="linear" frame="102"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="108"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="90" name="Listening" id="0:21">
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.08" interpolationType="linear"/>
+                    <KeyFrameDouble value="1.16" interpolationType="linear" frame="45"/>
+                    <KeyFrameDouble value="1.08" interpolationType="linear" frame="90"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.08" interpolationType="linear"/>
+                    <KeyFrameDouble value="1.16" interpolationType="linear" frame="45"/>
+                    <KeyFrameDouble value="1.08" interpolationType="linear" frame="90"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="1" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.35" interpolationType="linear" frame="45"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="90"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="120" name="Thinking" id="0:22">
+            <KeyedObject objectId="0:56">
+                <KeyedProperty property="x">
+                    <KeyFrameDouble value="168" interpolationType="linear"/>
+                    <KeyFrameDouble value="154" interpolationType="linear" frame="40"/>
+                    <KeyFrameDouble value="180" interpolationType="linear" frame="80"/>
+                    <KeyFrameDouble value="168" interpolationType="linear" frame="120"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:57">
+                <KeyedProperty property="x">
+                    <KeyFrameDouble value="312" interpolationType="linear"/>
+                    <KeyFrameDouble value="298" interpolationType="linear" frame="40"/>
+                    <KeyFrameDouble value="324" interpolationType="linear" frame="80"/>
+                    <KeyFrameDouble value="312" interpolationType="linear" frame="120"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="24" name="Speaking" id="0:23">
+            <KeyedObject objectId="0:58">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1" interpolationType="linear"/>
+                    <KeyFrameDouble value="2.6" interpolationType="linear" frame="8"/>
+                    <KeyFrameDouble value="1.3" interpolationType="linear" frame="16"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="24"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="60" name="Happy" id="0:24">
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="240" interpolationType="linear"/>
+                    <KeyFrameDouble value="226" interpolationType="linear" frame="20"/>
+                    <KeyFrameDouble value="240" interpolationType="linear" frame="40"/>
+                    <KeyFrameDouble value="240" interpolationType="linear" frame="60"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.72" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.64" interpolationType="linear" frame="30"/>
+                    <KeyFrameDouble value="0.72" interpolationType="linear" frame="60"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.72" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.64" interpolationType="linear" frame="30"/>
+                    <KeyFrameDouble value="0.72" interpolationType="linear" frame="60"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:58">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.55" interpolationType="linear"/>
+                    <KeyFrameDouble value="1.75" interpolationType="linear" frame="30"/>
+                    <KeyFrameDouble value="1.55" interpolationType="linear" frame="60"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="90" name="Confused" id="0:25">
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.06" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.06" interpolationType="linear" frame="45"/>
+                    <KeyFrameDouble value="-0.06" interpolationType="linear" frame="90"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:56">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="180" interpolationType="linear"/>
+                    <KeyFrameDouble value="196" interpolationType="linear" frame="45"/>
+                    <KeyFrameDouble value="180" interpolationType="linear" frame="90"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="120" name="Sad" id="0:26">
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.7" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.7" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:58">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.55" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="120" name="Sleeping" id="0:27">
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.08" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.08" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:52">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="244" interpolationType="linear"/>
+                    <KeyFrameDouble value="248" interpolationType="linear" frame="60"/>
+                    <KeyFrameDouble value="244" interpolationType="linear" frame="120"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.25" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation duration="48" name="Waking" id="0:28">
+            <KeyedObject objectId="0:54">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.08" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="36"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:55">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.08" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="36"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.2" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="48"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation loopValue="loop" duration="48" name="Error" id="0:29">
+            <KeyedObject objectId="0:61">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="1" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.2" interpolationType="linear" frame="24"/>
+                    <KeyFrameDouble value="1" interpolationType="linear" frame="48"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:58">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.7" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.9" interpolationType="linear" frame="24"/>
+                    <KeyFrameDouble value="0.7" interpolationType="linear" frame="48"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <DataConverterRangeMapper minInput="0" maxInput="1" minOutput="0.7" maxOutput="2.6" clampLower="true" clampUpper="true" name="EnergyToMouth" id="0:70"/>
+
+    <ViewModel defaultInstanceId="0:44" name="Bmo" id="0:40">
+        <ViewModelPropertyNumber name="state" id="0:41"/>
+        <ViewModelPropertyNumber name="viseme" id="0:42"/>
+        <ViewModelPropertyNumber name="speechEnergy" id="0:43"/>
+        <ViewModelInstance exports="true" name="Default" id="0:44">
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:41"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:42"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:43"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

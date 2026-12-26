@@ -1,0 +1,31 @@
+# Python
+backend/.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Local BMO home: models, database, logs, and machine-specific config
+BMO/data/
+BMO/logs/
+BMO/models/
+BMO/runtime/
+BMO/voice-samples/
+BMO/bmo.home
+BMO/config/secrets.json
+BMO/config/settings.json
+BMO/config/preferences.json
+BMO/config/providers.json
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/assets/model-en-us/
+
+# Character build output
+character/build/
+
+# OS
+.DS_Store

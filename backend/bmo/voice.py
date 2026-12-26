@@ -1,0 +1,303 @@
+"""Speech recognition and synthesis. Models load for one turn, then they are released."""
+
+from __future__ import annotations
+
+import gc
+import io
+import tempfile
+import wave
+from pathlib import Path
+
+from bmo.home import BmoHome, borrowed_model_roots
+from bmo.settings_store import read_settings
+
+VISEME_REST = 0
+VISEME_CLOSED = 1
+VISEME_OPEN = 2
+VISEME_WIDE = 3
+VISEME_ROUND = 4
+VISEME_TEETH = 5
+VISEME_SMILE = 6
+
+PHONEME_VISEMES = {
+    "m": VISEME_CLOSED,
+    "b": VISEME_CLOSED,
+    "p": VISEME_CLOSED,
+    "f": VISEME_TEETH,
+    "v": VISEME_TEETH,
+    "w": VISEME_ROUND,
+    "u": VISEME_ROUND,
+    "ʊ": VISEME_ROUND,
+    "o": VISEME_ROUND,
+    "ɔ": VISEME_ROUND,
+    "i": VISEME_WIDE,
+    "ɪ": VISEME_WIDE,
+    "e": VISEME_WIDE,
+    "ɛ": VISEME_WIDE,
+    "æ": VISEME_WIDE,
+    "a": VISEME_OPEN,
+    "ɑ": VISEME_OPEN,
+    "ʌ": VISEME_OPEN,
+    "ə": VISEME_OPEN,
+    "l": VISEME_SMILE,
+    "n": VISEME_SMILE,
+}
+
+
+class VoiceError(Exception):
+    """The microphone turn cannot be completed with what is installed."""
+
+
+def whisper_dir(home: BmoHome) -> Path | None:
+    found = _first_model_bin(home.models_dir / "speech-to-text")
+    if found is not None:
+        return found
+    for root in borrowed_model_roots():
+        found = _first_model_bin(root / "models" / "speech-to-text")
+        if found is not None:
+            return found
+    return None
+
+
+def piper_voices(home: BmoHome) -> list[Path]:
+    voices = _onnx_voices(home.models_dir / "text-to-speech")
+    if not voices:
+        for root in borrowed_model_roots():
+            voices = _onnx_voices(root / "models" / "text-to-speech")
+            if voices:
+                break
+    bmo = [path for path in voices if path.stem == "bmo"]
+    return bmo or voices
+
+
+def piper_voice(home: BmoHome) -> Path | None:
+    voices = piper_voices(home)
+    if not voices:
+        return None
+    for path in voices:
+        if path.stem == "bmo" or path.name == "bmo.onnx":
+            return path
+    wanted = read_settings(home).get("voice_name") or ""
+    if wanted:
+        for path in voices:
+            if path.stem == wanted or path.name == wanted:
+                return path
+    return voices[0]
+
+
+def transcribe(home: BmoHome, wav_bytes: bytes) -> str:
+    model_dir = whisper_dir(home)
+    if model_dir is None:
+        raise VoiceError("No speech recognition model is available on this computer.")
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise VoiceError("Speech recognition is not installed.") from exc
+    model = WhisperModel(str(model_dir), device="cpu", compute_type="int8")
+    handle = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+    path = Path(handle.name)
+    try:
+        handle.write(wav_bytes)
+        handle.close()
+        segments, _info = model.transcribe(str(path), language="en", vad_filter=False)
+        return " ".join(segment.text.strip() for segment in segments).strip()
+    finally:
+        path.unlink(missing_ok=True)
+        del model
+        gc.collect()
+
+
+def speak(home: BmoHome, text: str) -> bytes:
+    wav, _visemes = speak_with_timing(home, text)
+    return wav
+
+
+def speak_with_timing(home: BmoHome, text: str) -> tuple[bytes, list[dict]]:
+    voice_path = piper_voice(home)
+    if voice_path is None:
+        raise VoiceError("No voice is available on this computer.")
+    spoken = spoken_text(text)
+    if not spoken:
+        return b"", []
+    try:
+        from piper import PiperVoice
+    except ImportError as exc:
+        raise VoiceError("The voice library is not installed.") from exc
+    settings = read_settings(home)
+    length_scale = 1.0 / float(settings["speaking_speed"] or 1.0)
+    volume = float(settings["volume"] or 1.0)
+    voice = _load_voice(PiperVoice, voice_path)
+    visemes: list[dict] = []
+    buffer = io.BytesIO()
+    try:
+        chunks = list(_synthesize_chunks(voice, spoken, length_scale))
+        sample_rate = 22050
+        frames = bytearray()
+        elapsed = 0
+        for chunk in chunks:
+            sample_rate = int(getattr(chunk, "sample_rate", sample_rate) or sample_rate)
+            audio = getattr(chunk, "audio_int16_bytes", None)
+            if audio is None:
+                audio = getattr(chunk, "audio_bytes", b"")
+            frames.extend(audio or b"")
+            visemes.extend(_chunk_visemes(chunk, sample_rate, elapsed))
+            elapsed += int(getattr(chunk, "sample_count", 0) or (len(audio or b"") // 2))
+        if not frames:
+            with wave.open(buffer, "wb") as handle:
+                _synthesize_wav(voice, spoken, handle, length_scale)
+            wav = buffer.getvalue()
+            return _apply_volume(wav, volume), energy_visemes(wav)
+        wav = _pcm_wav(bytes(frames), sample_rate)
+        wav = _apply_volume(wav, volume)
+        if not visemes:
+            visemes = energy_visemes(wav)
+        return wav, visemes
+    finally:
+        del voice
+        gc.collect()
+
+
+def spoken_text(text: str, limit: int = 2500) -> str:
+    lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("http://") or stripped.startswith("https://"):
+            continue
+        if stripped.startswith("[") and stripped.endswith("]"):
+            continue
+        if stripped:
+            lines.append(stripped)
+    cleaned = " ".join(lines)
+    if len(cleaned) <= limit:
+        return cleaned
+    cut = cleaned[:limit].rsplit(". ", 1)[0].strip()
+    if not cut:
+        cut = cleaned[:limit].rstrip()
+    return cut if cut.endswith(".") else cut + "."
+
+
+def energy_visemes(wav_bytes: bytes, window_ms: int = 80) -> list[dict]:
+    if len(wav_bytes) < 44:
+        return [{"time_ms": 0, "viseme": VISEME_REST, "energy": 0.0}]
+    with wave.open(io.BytesIO(wav_bytes), "rb") as handle:
+        rate = handle.getframerate() or 22050
+        width = handle.getsampwidth()
+        channels = handle.getnchannels()
+        frames = handle.readframes(handle.getnframes())
+    if width != 2 or not frames:
+        return [{"time_ms": 0, "viseme": VISEME_REST, "energy": 0.0}]
+    step = max(1, int(rate * window_ms / 1000) * channels)
+    samples = memoryview(frames).cast("h")
+    events = []
+    peak = max((abs(int(sample)) for sample in samples), default=1) or 1
+    for index in range(0, len(samples), step):
+        window = samples[index : index + step]
+        if not window:
+            continue
+        energy = sum(abs(int(sample)) for sample in window) / (len(window) * peak)
+        viseme = VISEME_REST if energy < 0.08 else (VISEME_OPEN if energy < 0.28 else VISEME_WIDE)
+        events.append(
+            {
+                "time_ms": int(index / channels * 1000 / rate),
+                "viseme": viseme,
+                "energy": round(float(energy), 3),
+            }
+        )
+    events.append({"time_ms": int(len(samples) / channels * 1000 / rate), "viseme": VISEME_REST, "energy": 0.0})
+    return events
+
+
+def _load_voice(piper_voice_cls, voice_path: Path):
+    try:
+        return piper_voice_cls.load(voice_path, use_cuda=False, include_alignments=True)
+    except TypeError:
+        return piper_voice_cls.load(voice_path, use_cuda=False)
+
+
+def _synthesize_chunks(voice, spoken: str, length_scale: float):
+    try:
+        return voice.synthesize(spoken, length_scale=length_scale)
+    except TypeError:
+        return voice.synthesize(spoken)
+
+
+def _synthesize_wav(voice, spoken: str, handle, length_scale: float) -> None:
+    try:
+        voice.synthesize_wav(spoken, handle, length_scale=length_scale)
+    except TypeError:
+        voice.synthesize_wav(spoken, handle)
+
+
+def _chunk_visemes(chunk, sample_rate: int, elapsed_samples: int) -> list[dict]:
+    alignments = getattr(chunk, "phoneme_alignments", None) or []
+    events = []
+    cursor = elapsed_samples
+    for item in alignments:
+        phoneme = str(getattr(item, "phoneme", "") or "")
+        samples = int(getattr(item, "num_samples", 0) or 0)
+        events.append(
+            {
+                "time_ms": int(cursor * 1000 / max(sample_rate, 1)),
+                "viseme": viseme_for_phoneme(phoneme),
+                "energy": 0.6,
+            }
+        )
+        cursor += samples
+    return events
+
+
+def viseme_for_phoneme(phoneme: str) -> int:
+    token = (phoneme or "").strip().lower()
+    if not token or token in {"_", "#", "^", "$", " ", "|"}:
+        return VISEME_REST
+    for char in token:
+        if char in PHONEME_VISEMES:
+            return PHONEME_VISEMES[char]
+    return VISEME_OPEN
+
+
+def _pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(sample_rate)
+        handle.writeframes(pcm)
+    return buffer.getvalue()
+
+
+def _apply_volume(wav_bytes: bytes, volume: float) -> bytes:
+    if volume >= 0.999 or len(wav_bytes) < 44:
+        return wav_bytes
+    with wave.open(io.BytesIO(wav_bytes), "rb") as handle:
+        params = handle.getparams()
+        frames = handle.readframes(handle.getnframes())
+    samples = memoryview(bytearray(frames)).cast("h")
+    for index, sample in enumerate(samples):
+        samples[index] = int(max(-32768, min(32767, int(sample) * volume)))
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setparams(params)
+        handle.writeframes(samples.tobytes())
+    return buffer.getvalue()
+
+
+def _first_model_bin(root: Path) -> Path | None:
+    if not root.is_dir():
+        return None
+    matches = [
+        path.parent
+        for path in root.rglob("model.bin")
+        if path.is_file() and not path.name.startswith("._")
+    ]
+    return matches[0] if matches else None
+
+
+def _onnx_voices(root: Path) -> list[Path]:
+    if not root.is_dir():
+        return []
+    return sorted(
+        path
+        for path in root.rglob("*.onnx")
+        if path.is_file() and not path.name.startswith("._")
+    )

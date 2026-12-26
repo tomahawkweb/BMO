@@ -1,0 +1,60 @@
+{
+  "artboard": "BMO",
+  "stateMachine": "BmoMachine",
+  "viewModel": "Bmo",
+  "events": [
+    "conversation.started",
+    "voice.listening",
+    "voice.processing",
+    "voice.speaking",
+    "voice.interrupted",
+    "conversation.finished",
+    "emotion.happy",
+    "emotion.confused",
+    "emotion.sad",
+    "system.error",
+    "system.sleep",
+    "system.wake"
+  ],
+  "states": {
+    "idle": 0,
+    "listening": 1,
+    "thinking": 2,
+    "speaking": 3,
+    "happy": 4,
+    "confused": 5,
+    "sad": 6,
+    "sleeping": 7,
+    "waking": 8,
+    "error": 9
+  },
+  "eventToState": {
+    "conversation.started": "waking",
+    "voice.listening": "listening",
+    "voice.processing": "thinking",
+    "voice.speaking": "speaking",
+    "voice.interrupted": "listening",
+    "conversation.finished": "idle",
+    "emotion.happy": "happy",
+    "emotion.confused": "confused",
+    "emotion.sad": "sad",
+    "system.error": "error",
+    "system.sleep": "sleeping",
+    "system.wake": "waking"
+  },
+  "riveInputs": {
+    "state": "number",
+    "viseme": "number",
+    "speechEnergy": "number",
+    "blink": "trigger"
+  },
+  "visemes": {
+    "0": "rest",
+    "1": "closed",
+    "2": "open",
+    "3": "wide",
+    "4": "round",
+    "5": "teeth",
+    "6": "smile"
+  }
+}

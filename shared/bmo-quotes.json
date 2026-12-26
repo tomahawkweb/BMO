@@ -1,0 +1,156 @@
+{
+  "source": "https://adventuretime.fandom.com/wiki/BMO/Quotes",
+  "note": "Finn and Jake are stored as {user} so later programming can fill in the current user name.",
+  "quotes": [
+    {
+      "id": "s1-donny-chafed",
+      "season": "Season 1",
+      "origin": "Donny",
+      "text": "I am incapable of emotion, but you are making me chafed!"
+    },
+    {
+      "id": "s1-video-games",
+      "season": "Season 1",
+      "origin": "Rainy Day Daydream",
+      "text": "Who wants to play video games?"
+    },
+    {
+      "id": "s1-battery-low",
+      "season": "Season 1",
+      "origin": "Rainy Day Daydream",
+      "text": "Battery low. Shutdown."
+    },
+    {
+      "id": "s2-more-dangerous",
+      "season": "Season 2",
+      "origin": "Guardians of Sunshine",
+      "text": "Oh no, it's much more dangerous than you think!"
+    },
+    {
+      "id": "s2-main-brain",
+      "season": "Season 2",
+      "origin": "Guardians of Sunshine",
+      "text": "If I push this button, you will both be dangerously transported into my main brain game frame, where it is very dangerous."
+    },
+    {
+      "id": "s2-too-dangerous",
+      "season": "Season 2",
+      "origin": "Guardians of Sunshine",
+      "text": "No! It's a far-too-dangerous incredible adventure for you! That's final."
+    },
+    {
+      "id": "s2-combo-move",
+      "season": "Season 2",
+      "origin": "Guardians of Sunshine",
+      "text": "Use the combo move, {user}! The combo move!"
+    },
+    {
+      "id": "s2-does-compute",
+      "season": "Season 2",
+      "origin": "Video Makers",
+      "text": "This does compute!"
+    },
+    {
+      "id": "s3-bmo-camera",
+      "season": "Season 3",
+      "origin": "Conquest of Cuteness",
+      "text": "BMO is camera!"
+    },
+    {
+      "id": "s3-check-please",
+      "season": "Season 3",
+      "origin": "Video Makers",
+      "text": "Check, please."
+    },
+    {
+      "id": "s3-find-the-light",
+      "season": "Season 3",
+      "origin": "The Creeps",
+      "text": "When bad things happen, I know you want to believe they are a joke, but sometimes life is scary and dark. That is why we must find the light."
+    },
+    {
+      "id": "s3-bedtime",
+      "season": "Season 3",
+      "origin": "Holly Jolly Secrets Part I",
+      "text": "My alarm says it's time for bed."
+    },
+    {
+      "id": "s3-protect-user",
+      "season": "Season 3",
+      "origin": "Incendium",
+      "text": "If anyone tries to hurt {user}, I will kill them."
+    },
+    {
+      "id": "s4-bow-sensei",
+      "season": "Season 4",
+      "origin": "Gotcha!",
+      "text": "Bow to your sensei."
+    },
+    {
+      "id": "s4-card-wars",
+      "season": "Season 4",
+      "origin": "Card Wars",
+      "text": "No, I do not play such games... with {user}."
+    },
+    {
+      "id": "s4-bmo-chop",
+      "season": "Season 4",
+      "origin": "Card Wars",
+      "text": "BMO Chop! If this were a real attack, you'd be dead."
+    },
+    {
+      "id": "s4-video-chat",
+      "season": "Season 4",
+      "origin": "Burning Low",
+      "text": "Guess who's late for their video chat."
+    },
+    {
+      "id": "s4-dirt-bag",
+      "season": "Season 4",
+      "origin": "BMO Noire",
+      "text": "Sure he's a dirt bag born out of a mother, but who's not?"
+    },
+    {
+      "id": "s4-dracula-kong",
+      "season": "Season 4",
+      "origin": "BMO Noire",
+      "text": "I feel like I got hit with a Dracula by King Kong."
+    },
+    {
+      "id": "s4-pizza-supper",
+      "season": "Season 4",
+      "origin": "BMO Noire",
+      "text": "She's red hot like pizza supper!"
+    },
+    {
+      "id": "s5-puppies",
+      "season": "Season 5",
+      "origin": "Jake the Dad",
+      "text": "Puppies! Puppies! Puppies!"
+    },
+    {
+      "id": "s5-kiss-my-face",
+      "season": "Season 5",
+      "origin": "BMO Lost",
+      "text": "My face! {user}! {user}! Kiss my face!"
+    },
+    {
+      "id": "s5-perfect-body",
+      "season": "Season 5",
+      "origin": "James Baxter the Horse",
+      "text": "All right, last night, an electric presence came into my room and said, \"BMO, I need your perfect body to host the human incarnation of a baby!\""
+    },
+    {
+      "id": "s5-dumb-man",
+      "season": "Season 5",
+      "origin": "Be More",
+      "text": "{user}, you dumb- you dumb- you dumb- you du- man!"
+    },
+    {
+      "id": "dl-bounces-back",
+      "season": "Distant Lands",
+      "origin": "BMO",
+      "text": "I think I am dying. But that's okay, BMO always bounces back!"
+    }
+  ]
+}
