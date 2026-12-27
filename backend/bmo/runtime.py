@@ -199,6 +199,10 @@ def gguf_files(directory: Path) -> list[Path]:
     )
 
 
+def llama_available(home: BmoHome) -> bool:
+    return _llama_server(home) is not None
+
+
 def _llama_server(home: BmoHome) -> Path | None:
     import platform
 

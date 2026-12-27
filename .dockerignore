@@ -1,0 +1,13 @@
+.git
+.gitignore
+.pytest_cache
+.DS_Store
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+
+BMO
+android
+character
+backend/.venv
+backend/tests

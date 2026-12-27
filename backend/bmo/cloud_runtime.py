@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from typing import Iterator
 
 import httpx
 
 from bmo.home import BmoHome, read_json
 from bmo.prompt import local_prompt
-from bmo.runtime import LlamaCppRuntime, ModelSnapshot
+from bmo.runtime import LlamaCppRuntime, ModelSnapshot, llama_available
 from bmo.secrets import secret
 from bmo.sse_parse import iter_content_deltas
 from bmo.settings_store import read_settings
@@ -128,10 +129,21 @@ class FallbackRuntime:
         self.local.stop()
 
 
+def cloud_requested(home: BmoHome) -> bool:
+    flag = str(os.environ.get("BMO_CLOUD_ENABLED") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return True
+    if flag in ("0", "false", "no", "off"):
+        return False
+    if read_settings(home).get("cloud_enabled"):
+        return True
+    has_key = bool(secret(home, "openai_api_key") or secret(home, "groq_api_key"))
+    return has_key and not llama_available(home)
+
+
 def choose_runtime(home: BmoHome):
     local = LlamaCppRuntime(home)
-    settings = read_settings(home)
-    if not settings.get("cloud_enabled"):
+    if not cloud_requested(home):
         return local
     for name in ("openai", "groq"):
         spec = CLOUD_PROVIDERS[name]

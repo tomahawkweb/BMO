@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -15,8 +16,12 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     serve = sub.add_parser("serve", help="Start the local BMO service")
-    serve.add_argument("--host", default="0.0.0.0")
-    serve.add_argument("--port", type=int, default=8788)
+    serve.add_argument("--host", default=os.environ.get("BMO_HOST", "0.0.0.0"))
+    serve.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT") or os.environ.get("BMO_PORT") or 8788),
+    )
 
     init = sub.add_parser("init", help="Create a local home at a path")
     init.add_argument("path", type=Path)

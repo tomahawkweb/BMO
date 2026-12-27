@@ -128,6 +128,8 @@ Useful environment variables:
 
 - `BMO_HOME` — use a home folder other than `./BMO`
 - `BMO_HOST` / `BMO_PORT` — override the launcher bind address
+- `PORT` — host-injected listen port. Railway sets this. The service binds to `0.0.0.0`.
+- `BMO_CLOUD_ENABLED` — `true` or `false`. If this is unset and a cloud key is present with no local llama.cpp, cloud chat turns on.
 - `NEWSAPI_KEY`, `OPENWEATHER_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY` — optional keys if they are not stored in `secrets.json`. Never commit those values.
 
 ## Android app
@@ -253,6 +255,20 @@ Weather without a place uses `home_place`, then `last_weather_place`, then an IP
 
 Cloud chat stays off until `cloud_enabled` is true and a Groq or OpenAI key is stored. The default OpenAI model is `gpt-6-luna`. The local llama.cpp runtime remains the default when cloud chat is off, and it is the fallback if a cloud reply fails.
 
+## Railway
+
+The Python service lives in `backend/`, and it reads `shared/`. Railway looks at the repository root, so this repo includes a root `Dockerfile`. Railway uses that file automatically. The container start command reads `PORT` and listens on `0.0.0.0`.
+
+In the Railway service variables, set:
+
+- `OPENAI_API_KEY` — required for hosted chat
+- `BMO_HOME=/data/BMO`
+- `BMO_CLOUD_ENABLED=true`
+
+Attach a volume at `/data` if conversations and memory should survive a redeploy. The Duo or another phone then uses the Railway public URL as the local service address.
+
+The image does not contain the GGUF, Whisper, or Piper model files. Hosted chat can run through GPT-6 Luna. Speech recognition and the BMO voice still need those model files on the volume under `/data/BMO/models/`.
+
 ## Quotes
 
 Quote templates live in `shared/bmo-quotes.json`. They were collected from the Adventure Time Wiki BMO quotes page and then edited for this companion:
@@ -329,7 +345,7 @@ A fresh clone needs the setup steps above, the models, and the wake-word fetch b
 
 ## Current limits and later work
 
-This build is local-first on purpose. Family phones and Railway hosting are later scale-up work, not the current runtime. Speech recognition is usable and still imperfect. More face cues and quote use in ordinary conversation can be added later.
+This build is local-first on purpose. Railway can host the Python service from the root Dockerfile. Speech recognition is usable and still imperfect. More face cues and quote use in ordinary conversation can be added later.
 
 ## License and character note
 

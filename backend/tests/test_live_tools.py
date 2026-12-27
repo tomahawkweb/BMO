@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
-from bmo.cloud_runtime import FallbackRuntime, _request_body, choose_runtime
+from bmo.cloud_runtime import FallbackRuntime, _request_body, choose_runtime, cloud_requested
 from bmo.home import BmoHome, ensure_layout, read_json
 from bmo.main import create_app
 from bmo.runtime import LlamaCppRuntime
@@ -89,11 +89,24 @@ def test_openai_luna_is_used_when_cloud_is_on(tmp_path: Path) -> None:
     assert runtime.primary.model == "gpt-6-luna"
     assert runtime.snapshot().model == "gpt-6-luna"
     assert "secret-openai" not in str(runtime.snapshot())
+    assert cloud_requested(home) is True
     body = _request_body("openai", "gpt-6-luna", [{"role": "user", "content": "Hello"}])
     assert body["model"] == "gpt-6-luna"
     assert body["max_completion_tokens"] == 400
     assert body["reasoning_effort"] == "none"
     assert "max_tokens" not in body
+
+
+def test_hosted_openai_key_turns_cloud_on_when_llama_is_missing(tmp_path: Path, monkeypatch) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    monkeypatch.setenv("OPENAI_API_KEY", "secret-openai")
+    monkeypatch.setattr("bmo.cloud_runtime.llama_available", lambda _home: False)
+    assert cloud_requested(home) is True
+    runtime = choose_runtime(home)
+    assert isinstance(runtime, FallbackRuntime)
+    assert runtime.primary.model == "gpt-6-luna"
+    assert "secret-openai" not in str(runtime.snapshot())
 
 
 def test_cloud_failure_falls_back_to_the_local_model(tmp_path: Path) -> None:
