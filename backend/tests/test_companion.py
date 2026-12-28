@@ -90,6 +90,9 @@ def test_prompt_is_a_companion_not_a_help_desk() -> None:
     assert "BMO" in text
     assert "friendly" in text
     assert "Never claim" in text
+    assert "asterisks" in text
+    assert "spoken words" in text
+    assert "Call yourself BMO" in text
 
 
 def test_settings_voice_and_memory_manager(tmp_path: Path) -> None:

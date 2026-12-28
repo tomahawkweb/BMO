@@ -36,7 +36,10 @@ JOKE_WORD = re.compile(
     r"\b(?:jokes?|make me laugh|something funny|tell me something funny)\b",
     re.IGNORECASE,
 )
-HERE_PLACE = re.compile(r"^(?:here|outside|around here|this area)$", re.IGNORECASE)
+HERE_PLACE = re.compile(
+    r"^(?:here|outside|around here|this area|near me|my location|my area|today|tonight|now)$",
+    re.IGNORECASE,
+)
 RESEARCH_PATTERN = re.compile(
     r"^(?:please\s+)?(?:research|look\s+up|lookup|search(?:\s+for)?|find\s+out(?:\s+about)?|tell\s+me\s+about|define|who\s+(?:is|was|are|were))\s+(.+)$",
     re.IGNORECASE | re.DOTALL,
@@ -280,15 +283,31 @@ def resolve_weather_place(text: str, planned: str | None, home=None) -> str:
     cleaned = (planned or "").strip()
     if cleaned and not HERE_PLACE.match(cleaned):
         return cleaned
+    here = _here_place()
+    if here:
+        return here
     prefs = read_preferences(home)
     for key in ("home_place", "last_weather_place"):
         value = str(prefs.get(key) or "").strip()
         if value:
             return value
-    here = _here_place()
-    if here:
-        return here
     return ""
+
+
+def request_coordinates(request) -> tuple[float, float] | None:
+    try:
+        latitude = float(str(request.headers.get("x-bmo-latitude") or "").strip())
+        longitude = float(str(request.headers.get("x-bmo-longitude") or "").strip())
+    except (TypeError, ValueError):
+        return None
+    if -90 <= latitude <= 90 and -180 <= longitude <= 180:
+        return latitude, longitude
+    return None
+
+
+def asked_for_local_weather(planned: str | None) -> bool:
+    cleaned = (planned or "").strip()
+    return not cleaned or HERE_PLACE.match(cleaned) is not None
 
 
 def fetch_weather(place: str, home=None) -> ToolResult:
@@ -341,6 +360,30 @@ def fetch_weather(place: str, home=None) -> ToolResult:
     return ToolResult(name="weather", ok=True, summary=_describe(chosen, current))
 
 
+def fetch_weather_at(latitude: float, longitude: float, home=None) -> ToolResult:
+    place = _reverse_place(latitude, longitude)
+    try:
+        current = _forecast(latitude, longitude)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return ToolResult(
+            name="weather",
+            ok=False,
+            summary="The weather service could not be reached, so the current conditions are unavailable.",
+        )
+    label = ""
+    if place:
+        name = str(place.get("name") or "").strip()
+        admin = str(place.get("admin1") or "").strip()
+        label = "{}, {}".format(name, admin) if name and admin else name
+        if label:
+            remember_weather_place(home, label)
+    return ToolResult(
+        name="weather",
+        ok=True,
+        summary=_describe(place or {"name": "Your location"}, current),
+    )
+
+
 def _geocode(name: str) -> list[dict]:
     response = httpx.get(
         "https://geocoding-api.open-meteo.com/v1/search",
@@ -383,7 +426,7 @@ def _describe(place: dict, current: dict) -> str:
     wind = round(float(current.get("wind_speed_10m") or 0))
     observed = current.get("time") or "the latest observation"
     return (
-        "{}: {}°F and {}, wind {} mph. Source: Open-Meteo. Observed {}.".format(
+        "{}: {} degrees and {}, wind {} mph. Source: Open-Meteo. Observed {}.".format(
             label, temperature, condition, wind, observed
         )
     )
@@ -710,6 +753,31 @@ def _here_place() -> str:
         if city:
             return city
     return ""
+
+
+def _reverse_place(latitude: float, longitude: float) -> dict | None:
+    try:
+        response = httpx.get(
+            "https://api.bigdatacloud.net/data/reverse-geocode-client",
+            params={
+                "latitude": latitude,
+                "longitude": longitude,
+                "localityLanguage": "en",
+            },
+            timeout=8,
+            headers={"User-Agent": "BMO/0.1"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    city = str(payload.get("city") or payload.get("locality") or "").strip()
+    region = str(payload.get("principalSubdivision") or "").strip()
+    if not city:
+        return None
+    return {"name": city, "admin1": region}
 
 
 def _openweather(place: str, key: str) -> ToolResult | None:

@@ -12,7 +12,7 @@ from bmo.api_chat import _events
 from bmo.chat_store import add_message, messages_for
 from bmo.db import Conversation
 from bmo.prompt import split_emotion
-from bmo.voice import VoiceError, speak_with_timing, transcribe
+from bmo.voice import VoiceError, speak_with_timing, spoken_text, transcribe
 
 
 class SpeakIn(BaseModel):
@@ -35,13 +35,13 @@ def mount_voice(app: FastAPI) -> None:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         if not transcript:
             raise HTTPException(status_code=422, detail="BMO did not catch any words.")
-        reply = _reply(request, conversation_id, transcript)
+        reply = spoken_text(_reply(request, conversation_id, transcript))
         return _spoken_payload(request.app.state.home, transcript, reply)
 
     @app.post("/api/speak")
     def speak_text(body: SpeakIn, request: Request) -> dict:
         text, emotion = split_emotion(body.text)
-        payload = _spoken_payload(request.app.state.home, "", text)
+        payload = _spoken_payload(request.app.state.home, "", spoken_text(text))
         payload["emotion"] = emotion
         return payload
 
@@ -63,15 +63,16 @@ def _spoken_payload(home, transcript: str, reply: str) -> dict:
     audio_b64 = ""
     voice_error = ""
     visemes: list[dict] = []
+    spoken = spoken_text(reply)
     try:
-        wav, visemes = speak_with_timing(home, reply)
+        wav, visemes = speak_with_timing(home, spoken)
         if wav:
             audio_b64 = base64.b64encode(wav).decode("ascii")
     except VoiceError as exc:
         voice_error = str(exc)
     return {
         "transcript": transcript,
-        "reply": reply,
+        "reply": spoken,
         "audio_base64": audio_b64,
         "visemes": visemes,
         "voice_error": voice_error,

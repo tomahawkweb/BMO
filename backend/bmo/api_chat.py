@@ -16,13 +16,18 @@ from bmo.db import Conversation
 from bmo.events import companion_event
 from bmo.memory_store import add_memory, list_memories, memory_enabled, memory_note
 from bmo.prompt import conversation_messages, reply_emotion
+from bmo.voice import spoken_text
+from bmo.music_assistant import plan_music, run_music
 from bmo.tools import (
+    asked_for_local_weather,
     fetch_joke,
     fetch_news,
     fetch_research,
     fetch_weather,
+    fetch_weather_at,
     news_categories,
     plan_turn,
+    request_coordinates,
     resolve_weather_place,
     select_categories,
 )
@@ -99,8 +104,28 @@ def _events(
     notes = []
     spoken = []
     plan = plan_turn(user_text)
+    previous_assistant = ""
+    for item in reversed(history):
+        if item.get("role") == "assistant":
+            previous_assistant = str(item.get("content") or "")
+            break
+    music = plan_music(user_text, previous_assistant)
     home = request.app.state.home
     yield _sse("companion", companion_event("voice.processing"))
+    if music:
+        yield _sse("status", {"state": "searching", "detail": "Working on the music."})
+        result = run_music(home, music)
+        listen = getattr(request.app.state, "music_listen", None)
+        if isinstance(listen, dict):
+            if music.action in {"pause", "stop"}:
+                listen["allow_resume"] = False
+                listen["held"] = False
+            elif music.action in {"play", "resume", "next", "previous"}:
+                listen["allow_resume"] = True
+        with request.app.state.sessions() as session:
+            record_tool(session, "music", result.ok, result.spoken)
+        yield from _finish_reply(request, conversation_id, result.spoken)
+        return
     if plan.remember:
         if memory_enabled(home):
             with request.app.state.sessions() as session:
@@ -114,12 +139,21 @@ def _events(
         else:
             notes.append("Memory is turned off, so you did not save this. Say that plainly.")
     if plan.asks_weather:
-        place = resolve_weather_place(user_text, plan.weather_place, home)
-        yield _sse(
-            "status",
-            {"state": "searching", "detail": "Checking the weather for {}.".format(place or "here")},
-        )
-        result = fetch_weather(place, home)
+        coordinates = request_coordinates(request) if asked_for_local_weather(plan.weather_place) else None
+        if coordinates is not None:
+            place = "your location"
+            yield _sse(
+                "status",
+                {"state": "searching", "detail": "Checking the weather for your location."},
+            )
+            result = fetch_weather_at(coordinates[0], coordinates[1], home)
+        else:
+            place = resolve_weather_place(user_text, plan.weather_place, home)
+            yield _sse(
+                "status",
+                {"state": "searching", "detail": "Checking the weather for {}.".format(place or "here")},
+            )
+            result = fetch_weather(place, home)
         with request.app.state.sessions() as session:
             record_tool(session, result.name, result.ok, result.summary)
         notes.append(result.instruction())
@@ -207,6 +241,7 @@ def _generate(
     text, emotion = reply_emotion("".join(parts).strip(), user_text)
     if not text and fallback:
         text = fallback
+    text = spoken_text(text) if text else text
     message_id = ""
     if text:
         with request.app.state.sessions() as session:
@@ -238,7 +273,7 @@ def _present(session: Session, conversation: Conversation) -> ConversationOut:
 
 def _finish_reply(request: Request, conversation_id: str, text: str) -> Iterator[str]:
     message_id = ""
-    cleaned = text.strip()
+    cleaned = spoken_text(text)
     if cleaned:
         with request.app.state.sessions() as session:
             conversation = session.get(Conversation, conversation_id)
@@ -259,7 +294,7 @@ def _spoken_tool(summary: str) -> str:
         if cleaned in {"News briefing", "World", "Top Headlines", "Technology", "Artificial Intelligence"}:
             continue
         lines.append(cleaned.lstrip("- ").strip())
-    return " ".join(lines)
+    return spoken_text(" ".join(lines))
 
 
 def _sse(event: str, payload: dict) -> str:

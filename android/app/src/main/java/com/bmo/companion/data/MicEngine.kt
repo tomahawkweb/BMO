@@ -5,6 +5,9 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
 import org.vosk.Model
@@ -20,6 +23,9 @@ class MicEngine(private val context: Context) {
     private var model: Model? = null
     private var recognizer: Recognizer? = null
     private var recorder: AudioRecord? = null
+    private var echoCanceler: AcousticEchoCanceler? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
+    private var gainControl: AutomaticGainControl? = null
     private var thread: Thread? = null
     @Volatile private var mode = Mode.IDLE
     @Volatile private var running = false
@@ -28,6 +34,7 @@ class MicEngine(private val context: Context) {
     private val captured = ByteArrayOutputStream()
     private var onWake: (() -> Unit)? = null
     private var onCapture: ((ByteArray) -> Unit)? = null
+    private var onSpeechStarted: (() -> Unit)? = null
     private var heardSpeech = false
     private var silentMs = 0
     private var capturedMs = 0
@@ -76,8 +83,10 @@ class MicEngine(private val context: Context) {
         waitForSpeechMs: Int = WAIT_FOR_SPEECH_MS,
         maxCaptureMs: Int = MAX_CAPTURE_MS,
         includeRing: Boolean = true,
+        onSpeechStarted: (() -> Unit)? = null,
     ) {
         onCapture = listener
+        this.onSpeechStarted = onSpeechStarted
         this.waitForSpeechMs = waitForSpeechMs
         this.maxCaptureMs = maxCaptureMs
         synchronized(captured) {
@@ -102,6 +111,7 @@ class MicEngine(private val context: Context) {
         running = false
         onWake = null
         onCapture = null
+        onSpeechStarted = null
         stopRecorder()
     }
 
@@ -119,13 +129,14 @@ class MicEngine(private val context: Context) {
         if (thread?.isAlive == true) return
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
         val record = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             SAMPLE_RATE,
             CHANNEL,
             ENCODING,
             min * 2,
         )
         recorder = record
+        attachEffects(record.audioSessionId)
         running = true
         record.startRecording()
         thread = Thread {
@@ -166,6 +177,13 @@ class MicEngine(private val context: Context) {
         capturedMs += chunkMs
         val speaking = rms(buffer, read) >= SPEECH_RMS
         if (speaking) {
+            if (!heardSpeech) {
+                val started = onSpeechStarted
+                onSpeechStarted = null
+                if (started != null) {
+                    main.post { started.invoke() }
+                }
+            }
             heardSpeech = true
             silentMs = 0
         } else if (heardSpeech) {
@@ -187,6 +205,7 @@ class MicEngine(private val context: Context) {
             wav = wavFromPcm(synchronized(captured) { captured.toByteArray() })
             callback = onCapture
             onCapture = null
+            onSpeechStarted = null
             mode = Mode.HOLD
         }
         main.post { callback?.invoke(wav) }
@@ -219,6 +238,44 @@ class MicEngine(private val context: Context) {
             release()
         }
         recorder = null
+        releaseEffects()
+    }
+
+    private fun attachEffects(sessionId: Int) {
+        releaseEffects()
+        echoCanceler = enableEffect(AcousticEchoCanceler.isAvailable()) {
+            AcousticEchoCanceler.create(sessionId)
+        }
+        noiseSuppressor = enableEffect(NoiseSuppressor.isAvailable()) {
+            NoiseSuppressor.create(sessionId)
+        }
+        gainControl = enableEffect(AutomaticGainControl.isAvailable()) {
+            AutomaticGainControl.create(sessionId)
+        }
+    }
+
+    private fun <T> enableEffect(available: Boolean, create: () -> T?): T? {
+        if (!available) return null
+        return try {
+            val effect = create()
+            when (effect) {
+                is AcousticEchoCanceler -> effect.enabled = true
+                is NoiseSuppressor -> effect.enabled = true
+                is AutomaticGainControl -> effect.enabled = true
+            }
+            effect
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun releaseEffects() {
+        echoCanceler?.release()
+        noiseSuppressor?.release()
+        gainControl?.release()
+        echoCanceler = null
+        noiseSuppressor = null
+        gainControl = null
     }
 
     private fun rms(buffer: ByteArray, read: Int): Double {

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from bmo.home import BmoHome, repo_root, write_json
+from bmo.voice import spoken_text
 
 CATALOG_NAME = "bmo-quotes.json"
 OMITTED = (
@@ -51,7 +52,7 @@ def personalized_quotes(user_name: str, path: Path | None = None) -> list[dict[s
     for item in catalog["quotes"]:
         if not isinstance(item, dict):
             continue
-        text = personalize_text(str(item.get("text") or ""), user_name)
+        text = spoken_text(personalize_text(str(item.get("text") or ""), user_name))
         spoken.append(
             {
                 "id": str(item.get("id") or ""),

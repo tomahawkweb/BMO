@@ -93,6 +93,12 @@ fun BmoCharacterView(
         animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
         label = "blink",
     )
+    val musicBeat by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(MUSIC_FACE_CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
+        label = "musicBeat",
+    )
     val talking = snapshot.state == BmoState.Speaking
     val target = if (talking) {
         visemePose(snapshot.viseme, snapshot.speechEnergy, snapshot.mood)
@@ -114,6 +120,7 @@ fun BmoCharacterView(
             MouthPose(mouthWidth, mouthHeight, mouthRound, mouthOpen),
             faces,
             previewFace,
+            musicFaceBlend(musicBeat),
         )
     }
 }
@@ -125,6 +132,7 @@ private fun DrawScope.drawBmo(
     mouth: MouthPose,
     faces: BmoFaceLibrary,
     previewFace: String? = null,
+    musicBlend: MusicFaceBlend = MusicFaceBlend("Rosto-01", "Rosto-01", 0f),
 ) {
     drawRect(BmoBody)
 
@@ -140,6 +148,7 @@ private fun DrawScope.drawBmo(
             snapshot.state == BmoState.Playful ||
             snapshot.state == BmoState.Smug ||
             snapshot.face == BmoCue.JokeAfter -> -bodyH * 0.008f * breath
+        snapshot.musicPlaying && snapshot.state == BmoState.Idle -> -bodyH * 0.012f * breath
         else -> -bodyH * 0.004f * breath
     }
 
@@ -162,7 +171,7 @@ private fun DrawScope.drawBmo(
         cornerRadius = CornerRadius(faceRadius, faceRadius),
     )
 
-    drawFace(snapshot, faceLeft, faceTop, faceW, faceH, faceRadius, blink, mouth, faces, previewFace)
+    drawFace(snapshot, faceLeft, faceTop, faceW, faceH, faceRadius, blink, mouth, faces, previewFace, musicBlend)
 
     val speakerW = bodyW * 0.36f
     val speakerH = bodyH * 0.030f
@@ -206,6 +215,7 @@ private fun DrawScope.drawFace(
     mouth: MouthPose,
     faces: BmoFaceLibrary,
     previewFace: String? = null,
+    musicBlend: MusicFaceBlend = MusicFaceBlend("Rosto-01", "Rosto-01", 0f),
 ) {
     val dest = Rect(faceLeft, faceTop, faceLeft + faceW, faceTop + faceH)
     val preview = previewFace?.let { faces.doc(it) }
@@ -218,17 +228,38 @@ private fun DrawScope.drawFace(
         )
         return
     }
-    val face = faces.doc(faceNameFor(snapshot))
+    val musicIdle = snapshot.musicPlaying && snapshot.state == BmoState.Idle && snapshot.face != BmoCue.JokeAfter
+    val face = faces.doc(faceNameFor(snapshot, musicBlend.from))
     if (face != null) {
         val talking = snapshot.state == BmoState.Speaking
         val blinkAmount = if (snapshot.state == BmoState.Listening) 0f else blink
-        drawSvgFace(
-            doc = face,
-            dest = dest,
-            blink = blinkAmount,
-            hideMouth = talking && mouth.open >= 0.16f,
-            cornerRadius = faceRadius,
-        )
+        if (musicIdle && musicBlend.amount > 0f) {
+            val next = faces.doc(musicBlend.to)
+            drawSvgFace(
+                doc = face,
+                dest = dest,
+                blink = 0f,
+                cornerRadius = faceRadius,
+                alpha = 1f - musicBlend.amount,
+            )
+            if (next != null) {
+                drawSvgFace(
+                    doc = next,
+                    dest = dest,
+                    blink = 0f,
+                    cornerRadius = faceRadius,
+                    alpha = musicBlend.amount,
+                )
+            }
+        } else {
+            drawSvgFace(
+                doc = face,
+                dest = dest,
+                blink = blinkAmount,
+                hideMouth = talking && mouth.open >= 0.16f,
+                cornerRadius = faceRadius,
+            )
+        }
         if (talking && mouth.open >= 0.16f) {
             val mouthDoc = faces.doc(talkingMouthName(snapshot.viseme, snapshot.mood))
             if (mouthDoc != null) {

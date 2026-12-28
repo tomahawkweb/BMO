@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.bmo.companion.character.BmoCharacterController
 import com.bmo.companion.character.CompanionEvents
 import com.bmo.companion.data.BmoApi
+import com.bmo.companion.data.DeviceLocation
 import com.bmo.companion.data.ChatMessage
 import com.bmo.companion.data.CompanionSettings
 import com.bmo.companion.data.ConversationCues
@@ -95,6 +96,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     private var speechToken = 0
     private var turnToken = 0
     private var quoteJob: Job? = null
+    private var musicJob: Job? = null
 
     init {
         connect()
@@ -141,6 +143,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                     character.handle(CompanionEvents.CONVERSATION_STARTED)
                 }
                 started = true
+                startMusicWatch()
                 syncWake()
             } catch (error: Exception) {
                 mutableUi.value = mutableUi.value.copy(
@@ -197,7 +200,6 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         }
         followUpJob?.cancel()
         mic.stop()
-        recorder.start()
         capturingWithMic = false
         awaitingFollowUp = false
         if (sleeping) {
@@ -210,6 +212,10 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             error = "",
         )
         character.handle(CompanionEvents.VOICE_LISTENING, "I'm listening")
+        viewModelScope.launch {
+            holdMusicForListen()
+            recorder.start()
+        }
     }
 
     fun reciteQuotes() {
@@ -489,6 +495,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         lagJob?.cancel()
         mic.stop()
         capturingWithMic = false
+        releaseHeldMusic()
         mutableUi.value = mutableUi.value.copy(waitingForWake = false, listening = false, notice = "")
         if (started) {
             character.handle(CompanionEvents.SYSTEM_SLEEP, if (sleeping) "Sleeping" else "Sleeping")
@@ -558,12 +565,15 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             error = "",
         )
         character.handle(CompanionEvents.VOICE_LISTENING, "I'm listening")
-        mic.captureUntilSilence(
-            listener = { wav -> handleRecording(wav, fromWake = true) },
-            waitForSpeechMs = MicEngine.WAIT_FOR_SPEECH_MS,
-            maxCaptureMs = MicEngine.MAX_CAPTURE_MS,
-            includeRing = true,
-        )
+        viewModelScope.launch {
+            holdMusicForListen()
+            mic.captureUntilSilence(
+                listener = { wav -> handleRecording(wav, fromWake = true) },
+                waitForSpeechMs = MicEngine.WAIT_FOR_SPEECH_MS,
+                maxCaptureMs = MicEngine.MAX_CAPTURE_MS,
+                includeRing = true,
+            )
+        }
     }
 
     private fun handleRecording(wav: ByteArray, fromWake: Boolean) {
@@ -601,6 +611,11 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (error: Exception) {
                 processing = false
                 lagJob?.cancel()
+                val missed = error.message.orEmpty()
+                if (awaitingFollowUp && (missed.contains("did not catch") || missed.contains("too short"))) {
+                    handleFollowUpSilence()
+                    return@launch
+                }
                 mutableUi.value = mutableUi.value.copy(
                     error = error.message ?: "BMO did not catch that.",
                     notice = "",
@@ -621,9 +636,12 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             closeConversation("")
             return
         }
-        mutableUi.value = mutableUi.value.copy(notice = "Still here")
-        character.handle(CompanionEvents.VOICE_LISTENING, "Still here")
-        startFollowUp(MicEngine.FOLLOW_UP_WAIT_MS)
+        viewModelScope.launch {
+            releaseHeldMusicNow()
+            mutableUi.value = mutableUi.value.copy(notice = "Still here")
+            character.handle(CompanionEvents.VOICE_LISTENING, "Still here")
+            startFollowUp(MicEngine.FOLLOW_UP_WAIT_MS)
+        }
     }
 
     private fun openConversationSession() {
@@ -658,6 +676,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         if (spoken.isNotBlank()) {
             speak("Okay. Say Hey BMO when you want me.", keepConversation = false)
         } else {
+            releaseHeldMusic()
             syncWake()
         }
     }
@@ -721,6 +740,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             notice = "Say wake up or Hey BMO",
         )
         character.handle(CompanionEvents.SYSTEM_SLEEP, "Sleeping")
+        releaseHeldMusic()
         speak("Okay. Going to sleep.", keepConversation = false)
     }
 
@@ -776,11 +796,15 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                 CompanionEvents.VOICE_LISTENING,
                 if (followUpMisses > 0) "Still here" else "I'm listening",
             )
+            duckMusicForListen()
             mic.captureUntilSilence(
                 listener = { wav -> handleRecording(wav, fromWake = false) },
                 waitForSpeechMs = waitForSpeechMs,
                 maxCaptureMs = MicEngine.MAX_CAPTURE_MS,
                 includeRing = false,
+                onSpeechStarted = {
+                    viewModelScope.launch { holdMusicForListen() }
+                },
             )
         }
     }
@@ -824,6 +848,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                     notice = if (sleeping) "Say wake up or Hey BMO" else "",
                     sleeping = sleeping,
                 )
+                duckMusicForWake()
                 mic.startWake({ onWakeHeard() }, includeWakeUp = sleeping)
             }
         } else {
@@ -858,6 +883,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
             )
             try {
                 val turn = withContext(Dispatchers.IO) {
+                    DeviceLocation.refresh(getApplication())
                     api.streamMessage(
                         conversationId = conversationId,
                         content = text,
@@ -968,6 +994,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 if (!sleeping) showLagNotice("One moment")
+                holdMusicForListen()
                 val spoken = withContext(Dispatchers.IO) { api.speak(reply) }
                 if (token != speechToken) return@launch
                 lagJob?.cancel()
@@ -1007,6 +1034,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
                 if (token != speechToken) return@launch
                 processing = false
                 lagJob?.cancel()
+                releaseHeldMusic()
                 if (sleeping) {
                     character.handle(CompanionEvents.SYSTEM_SLEEP, "Sleeping")
                     resumeAfterTurn()
@@ -1026,7 +1054,44 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         if (!character.finishJoke()) {
             character.handle(CompanionEvents.CONVERSATION_FINISHED)
         }
-        if (keepConversation) resumeAfterTurn() else syncWake()
+        viewModelScope.launch {
+            releaseHeldMusicNow()
+            if (keepConversation) {
+                resumeAfterTurn()
+            } else {
+                syncWake()
+            }
+        }
+    }
+
+    private suspend fun holdMusicForListen() {
+        withContext(Dispatchers.IO) {
+            runCatching { api.holdMusic() }
+        }
+    }
+
+    private fun duckMusicForWake() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.duckMusic() }
+        }
+    }
+
+    private suspend fun duckMusicForListen() {
+        withContext(Dispatchers.IO) {
+            runCatching { api.duckMusic() }
+        }
+    }
+
+    private fun releaseHeldMusic() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.releaseMusic() }
+        }
+    }
+
+    private suspend fun releaseHeldMusicNow() {
+        withContext(Dispatchers.IO) {
+            runCatching { api.releaseMusic() }
+        }
     }
 
     private fun startVisemes(events: List<VisemeEvent>) {
@@ -1050,11 +1115,25 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun startMusicWatch() {
+        if (musicJob?.isActive == true) return
+        musicJob = viewModelScope.launch {
+            while (true) {
+                val playing = withContext(Dispatchers.IO) {
+                    runCatching { api.musicPlaying() }.getOrDefault(false)
+                }
+                character.setMusicPlaying(playing)
+                delay(700)
+            }
+        }
+    }
+
     override fun onCleared() {
         retryJob?.cancel()
         lagJob?.cancel()
         followUpJob?.cancel()
         quoteJob?.cancel()
+        musicJob?.cancel()
         mic.release()
         speech.stop()
         music.stop()

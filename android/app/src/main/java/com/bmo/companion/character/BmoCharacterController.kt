@@ -15,6 +15,7 @@ data class CharacterSnapshot(
     val status: String = "Sleeping",
     val face: BmoCue = BmoCue.None,
     val mood: BmoState = BmoState.Idle,
+    val musicPlaying: Boolean = false,
 )
 
 class BmoCharacterController(
@@ -115,6 +116,13 @@ class BmoCharacterController(
         }
     }
 
+    fun setMusicPlaying(playing: Boolean) {
+        val current = mutable.value
+        if (current.musicPlaying != playing) {
+            mutable.value = current.copy(musicPlaying = playing)
+        }
+    }
+
     private fun wake(detail: String) {
         clearJoke()
         settleJob?.cancel()
@@ -156,6 +164,7 @@ class BmoCharacterController(
             status = status,
             face = face,
             mood = mood,
+            musicPlaying = mutable.value.musicPlaying,
         )
     }
 

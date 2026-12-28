@@ -58,4 +58,6 @@ PREFERENCES = {
         "Technology",
         "Artificial Intelligence",
     ],
+    "music_assistant_url": "http://127.0.0.1:8095",
+    "music_player_name": "Surface Duo",
 }

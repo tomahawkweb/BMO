@@ -146,6 +146,8 @@ def ensure_layout(home: BmoHome) -> None:
         "openweather_key",
         "groq_api_key",
         "openai_api_key",
+        "music_assistant_token",
+        "music_assistant_url",
     )})
     _merge_missing_settings(home.config_dir / "settings.json")
     _merge_missing_preferences(home.config_dir / "preferences.json")

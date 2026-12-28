@@ -10,7 +10,14 @@ from bmo.main import create_app
 from bmo.runtime import LlamaCppRuntime
 from bmo.secrets import key_status, secret
 from bmo.settings_store import update_settings
-from bmo.tools import ToolResult, fetch_joke, plan_turn, resolve_weather_place, select_categories
+from bmo.tools import (
+    ToolResult,
+    asked_for_local_weather,
+    fetch_joke,
+    plan_turn,
+    resolve_weather_place,
+    select_categories,
+)
 
 
 class FakeRuntime:
@@ -48,7 +55,7 @@ def test_joke_and_world_news_are_planned() -> None:
     assert quiet.asks_joke is False
 
 
-def test_weather_without_a_place_uses_the_home_place(tmp_path: Path) -> None:
+def test_weather_without_a_place_uses_the_home_place(tmp_path: Path, monkeypatch) -> None:
     home = BmoHome(root=tmp_path / "BMO", source="init")
     ensure_layout(home)
     prefs = read_json(home.config_dir / "preferences.json")
@@ -57,7 +64,55 @@ def test_weather_without_a_place_uses_the_home_place(tmp_path: Path) -> None:
         json.dumps(prefs, indent=2) + "\n",
         encoding="utf-8",
     )
+    monkeypatch.setattr("bmo.tools._here_place", lambda: "")
     assert resolve_weather_place("What is the weather?", None, home) == "Versailles, Kentucky"
+
+
+def test_current_weather_asks_use_location_not_the_last_city(tmp_path: Path, monkeypatch) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    prefs = read_json(home.config_dir / "preferences.json")
+    prefs["last_weather_place"] = "Paris, France"
+    (home.config_dir / "preferences.json").write_text(
+        json.dumps(prefs, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("bmo.tools._here_place", lambda: "Versailles, Kentucky")
+    for text in ("What is the current weather?", "Weather today", "What's the weather near me?"):
+        plan = plan_turn(text)
+        assert plan.asks_weather is True
+        assert asked_for_local_weather(plan.weather_place) is True
+        assert resolve_weather_place(text, plan.weather_place, home) == "Versailles, Kentucky"
+
+
+def test_phone_coordinates_are_used_for_local_weather(tmp_path: Path, monkeypatch) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    runtime = FakeRuntime()
+    seen = {}
+
+    def fake_here(latitude: float, longitude: float, home=None) -> ToolResult:
+        seen["coords"] = (latitude, longitude)
+        return ToolResult(
+            name="weather",
+            ok=True,
+            summary="Versailles, Kentucky: 41°F and clear, wind 4 mph. Source: Open-Meteo.",
+        )
+
+    monkeypatch.setattr("bmo.api_chat.fetch_weather_at", fake_here)
+    with TestClient(create_app(home, runtime=runtime)) as client:
+        conversation_id = client.post("/api/conversations").json()["id"]
+        with client.stream(
+            "POST",
+            "/api/conversations/{}/messages".format(conversation_id),
+            json={"content": "What is the current weather?"},
+            headers={"X-BMO-Latitude": "38.05", "X-BMO-Longitude": "-84.73"},
+        ) as response:
+            raw = "".join(response.iter_text())
+    assert seen["coords"] == (38.05, -84.73)
+    assert "Checking the weather for your location" in raw
+    assert "Versailles, Kentucky" in raw
+    assert "Open-Meteo" in raw
 
 
 def test_secrets_stay_out_of_status_and_providers(tmp_path: Path) -> None:

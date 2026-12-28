@@ -16,6 +16,8 @@ Hey BMO wake word (Vosk)      ->   Whisper speech-to-text
 Spoken replies                <-   GPT-6 Luna or llama.cpp chat + Piper BMO voice
 Settings and server URL            SQLite memory and conversation history
                                    Weather, news, jokes, Wikipedia
+Music play, pause, skip       ->   Music Assistant on this computer
+Duo speaker                   <-   SendSpin Player on the Surface Duo
 ```
 
 The Android client is a face. Shared companion events stay client-agnostic so another screen can drive the same character later. The server URL is configurable in the app.
@@ -29,7 +31,8 @@ The Android client is a face. Shared companion events stay client-agnostic so an
 | `character/` | Rive artboard and state machine for a later signed `.riv` |
 | `shared/companion-events.json` | Event and state contract for every client |
 | `shared/bmo-quotes.json` | BMO quote templates. `{user}` is filled with the current user name |
-| `launchers/` | Start the home service and fetch the Android wake-word model |
+| `launchers/` | Start the home service, Music Assistant, and fetch the Android wake-word model |
+| `docker/music-assistant-compose.yml` | Local Music Assistant server for BMO music playback |
 | `BMO/` | Local home created on this computer: config, database, models, logs |
 
 The BMO Memory Manager is the only long-term memory store. Conversation history stays separate.
@@ -42,7 +45,7 @@ On the computer that runs the home service:
 - Python 3.9 or newer
 - `llama-server` from llama.cpp, either on `PATH`, in Homebrew, or in `BMO/runtime/`
 - A GGUF chat model in `BMO/models/llm/`. The current local model is `qwen2.5-1.5b-instruct-q4_k_m.gguf`
-- A faster-whisper model in `BMO/models/speech-to-text/`. The current local model is `faster-whisper-tiny`
+- A faster-whisper model in `BMO/models/speech-to-text/`. The current local model is `faster-whisper-small.en`. If more than one Whisper model is present, BMO uses the best English model it finds.
 - A Piper voice named `bmo.onnx` plus `bmo.onnx.json` in `BMO/models/text-to-speech/`
 
 On the Android side:
@@ -163,11 +166,13 @@ Then set the local service to `http://127.0.0.1:8788`.
 ### Using BMO on the Duo
 
 - The conversation transcript and typed text field are hidden. BMO fills the screen.
+- Allow location if the Duo asks. Weather questions such as “Weather today” then use the phone’s location.
 - Press the **red button** once to ask a question. Speak, then press the red button again to send.
 - Press the red button while BMO is speaking to interrupt, or while quotes are playing to stop.
 - **Say quotes** in the top-right reads the stored quote list aloud.
 - **Settings** holds the server URL, user name, Hey BMO toggle, speaking speed, volume, and memory switch.
 - With **Listen for Hey BMO** on, say “Hey BMO” or “BMO” once to start. After that, keep talking. BMO stays in the conversation and waits through a longer pause.
+- While music is playing, BMO turns the music down to hear Hey BMO, then pauses it while you speak or while BMO talks so commands stay clear. After BMO finishes a reply, the music comes back unless you asked BMO to pause or stop.
 - If a reply takes a moment, the status line shows “One moment.”
 - Say “goodbye” or “that's all” to end the open conversation. That does not put BMO to sleep.
 - Say “go to sleep” or “good night” to sleep. Say “wake up” or “Hey BMO” to wake.
@@ -180,11 +185,11 @@ The current Duo layout is portrait BMO on one screen. The typed conversation pan
 A spoken turn works like this:
 
 1. The phone records until you send, or until silence after Hey BMO.
-2. The home service transcribes the WAV with faster-whisper.
+2. The home service raises quiet recordings, then transcribes the WAV with faster-whisper `small.en`.
 3. The wake phrase is stripped if it is present.
-4. Local tools may run for weather, news, jokes, memory, or research.
-5. GPT-6 Luna writes a short spoken reply when cloud chat is on and an OpenAI key is stored. If the cloud call fails, llama.cpp writes the reply. Jokes are spoken directly from the joke source.
-6. Piper renders the BMO voice. The phone plays the WAV and moves the mouth from viseme timing.
+4. Local tools may run for weather, news, jokes, memory, research, or music.
+5. GPT-6 Luna writes a short spoken reply when cloud chat is on and an OpenAI key is stored. If the cloud call fails, llama.cpp writes the reply. Jokes and music commands are spoken directly from those tools.
+6. Piper renders the BMO voice. The written name stays BMO. The voice says that name as Beemo, because the letters B M O would otherwise be spelled out. The phone plays the WAV and moves the mouth from viseme timing.
 
 When cloud chat is on, conversation history sent to Luna keeps the last 24 turns and about 8000 characters. The local llama.cpp fallback still trims to the last 8 turns and about 1800 characters, because that local context is 2048 tokens.
 
@@ -197,8 +202,9 @@ Until a signed Rive file is published, the Android app draws BMO in Compose and 
 Current face mapping:
 
 - Idle: Rosto-01 smile
+- Music playing, while BMO is idle: holds, then slowly crossfades Rosto-01, Rosto-04, Rosto-05, and Rosto-02
 - Listening: Rosto-15
-- Thinking / processing: Rosto-17
+- Thinking / processing: Rosto-16
 - Happy or sleeping: Rosto-04 closed U-shaped eyes
 - Sad: Rosto-11
 - Confused: Rosto-06
@@ -211,8 +217,9 @@ Current face mapping:
 - Dizzy: Rosto-24 spiral eyes
 - Speaking: mood eyes stay on, and the mouth follows visemes with Rosto-02, Rosto-20, or Rosto-22. Happy speech uses Rosto-23 sparkle eyes. Sad speech uses Rosto-12. Smug and dizzy keep those faces while talking.
 - Joke: Rosto-16 while the joke is prepared, talking mouth while it is spoken, then Rosto-05
+- Spare unused faces: Rosto-03, Rosto-08, Rosto-09, Rosto-17, Rosto-19, Rosto-25
 
-Eyes blink. They do not glance back and forth. The mouth moves while speaking.
+Eyes blink. They do not glance back and forth. The mouth moves while speaking. While music is playing and BMO is idle, the face holds each happy listening expression, then slowly crossfades to the next one, and the body sways a little more. Listening, speaking, sleeping, and feeling faces still take over when those states are active.
 
 Shared events live in `shared/companion-events.json`:
 
@@ -248,8 +255,11 @@ BMO can answer with live sources. The model is told to speak from those results 
 | Jokes | JokeAPI safe categories, then Official Joke API | none |
 | Research | Wikipedia search and summary | none |
 | Memory | Local SQLite memories | none |
+| Music | Music Assistant search and queue on this computer | YouTube Music after that provider is signed in |
 
-Weather without a place uses `home_place`, then `last_weather_place`, then an IP lookup. JokeAPI needs no account or key. The current joke request uses safe mode and blacklists nsfw, religious, political, racist, sexist, and explicit flags.
+Weather without a place uses the phone location when the app has permission, then the current network location, then `home_place`, then `last_weather_place`. Ask “What is the current weather?” or “Weather today” and BMO looks up that local forecast. JokeAPI needs no account or key. The current joke request uses safe mode and blacklists nsfw, religious, political, racist, sexist, and explicit flags.
+
+Music Assistant runs in Docker on this computer. Start it with `./launchers/start-music-assistant.command`. The Surface Duo plays through SendSpin Player, which stays connected as the speaker named Surface Duo. Ask BMO to play a song, artist, or playlist, then pause, skip, stop, or ask what is playing. Local files live in `BMO/data/music`. YouTube Music needs a Premium account, a login cookie, and the PO Token server on port 4416. That source is not connected yet.
 
 `GET /api/settings` returns key **status** booleans only. It never returns secret values.
 
@@ -268,6 +278,20 @@ In the Railway service variables, set:
 Attach a volume at `/data` if conversations and memory should survive a redeploy. The Duo or another phone then uses the Railway public URL as the local service address.
 
 The image does not contain the GGUF, Whisper, or Piper model files. Hosted chat can run through GPT-6 Luna. Speech recognition and the BMO voice still need those model files on the volume under `/data/BMO/models/`.
+
+Railway hosting is on hold. The service can stay up, and day-to-day BMO work continues on this Mac and the Duo.
+
+## Away from home
+
+BMO can travel with the Duo on home Wi-Fi, other Wi-Fi, and mobile service. The face can leave the house. The brain still has to be reachable.
+
+While Railway is on hold, keep this Mac as the brain:
+
+1. Leave the BMO service running, and keep the Mac awake and online.
+2. Put Tailscale on the Mac, the Duo, and later any family phones.
+3. In the BMO app, set the server URL to the Mac Tailscale address, such as `http://100.x.x.x:8788`.
+
+Home Wi-Fi can keep using the LAN address. Tailscale is the private path for anywhere else. If the Mac is asleep or offline, BMO is unavailable. When BMO should work even with this Mac off, return to Railway or another always-on host, lock the public URL, and put the voice models on a volume.
 
 ## Quotes
 
@@ -304,6 +328,10 @@ The service listens on port 8788.
 | `DELETE` | `/api/memories/{id}` | Delete a memory |
 | `PUT` | `/api/memories/enabled` | Turn memory on or off |
 | `GET` | `/api/music` | List local music tracks |
+| `GET` | `/api/music/status` | Current Music Assistant player and track |
+| `POST` | `/api/music/hold` | Pause playing music so BMO can hear a command |
+| `POST` | `/api/music/duck` | Lower music while BMO waits for Hey BMO |
+| `POST` | `/api/music/release` | Restore music after BMO finishes listening or speaking |
 | `GET` | `/api/music/{id}` | Stream a track |
 
 Cleartext HTTP is enabled in the Android app because the home service is local LAN HTTP.
@@ -313,7 +341,7 @@ Cleartext HTTP is enabled in the Android app because the home service is local L
 These files are created in the local home and are gitignored, except the secrets example:
 
 - `BMO/config/settings.json` — assistant name, user name, voice, speed, volume, memory, cloud
-- `BMO/config/preferences.json` — news categories, home place, last weather place
+- `BMO/config/preferences.json` — news categories, home place, last weather place, Music Assistant URL, Duo player name
 - `BMO/config/providers.json` — llama.cpp, optional Ollama, optional Groq and OpenAI
 - `BMO/config/secrets.json` — optional API keys. Never commit this file
 - `BMO/config/secrets.example.json` — blank key template
@@ -326,7 +354,7 @@ These files are created in the local home and are gitignored, except the secrets
 backend/.venv/bin/python -m pytest
 ```
 
-The tests cover home discovery, chat prompting, live tools, news parsing, research, voice error handling, memory, diagnostics, and quote personalization.
+The tests cover home discovery, chat prompting, live tools, news parsing, research, voice error handling, memory, diagnostics, quote personalization, and music commands.
 
 ## What is not in this repository
 
@@ -345,7 +373,7 @@ A fresh clone needs the setup steps above, the models, and the wake-word fetch b
 
 ## Current limits and later work
 
-This build is local-first on purpose. Railway can host the Python service from the root Dockerfile. Speech recognition is usable and still imperfect. More face cues and quote use in ordinary conversation can be added later.
+This build is local-first on purpose. Railway hosting is on hold. Away-from-home use can go through Tailscale to this Mac. Speech recognition uses faster-whisper `small.en` and still depends on a clear recording from the Duo. There is no movie or showtimes tool yet. More face cues and quote use in ordinary conversation can be added later.
 
 ## License and character note
 

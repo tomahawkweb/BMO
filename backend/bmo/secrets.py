@@ -12,6 +12,8 @@ SECRET_FIELDS = {
     "openweather_key": ("OPENWEATHER_API_KEY", "WEATHER_API_KEY"),
     "groq_api_key": ("GROQ_API_KEY",),
     "openai_api_key": ("OPENAI_API_KEY",),
+    "music_assistant_token": ("MUSIC_ASSISTANT_TOKEN",),
+    "music_assistant_url": ("MUSIC_ASSISTANT_URL",),
 }
 
 EMPTY_SECRETS = {name: "" for name in SECRET_FIELDS}

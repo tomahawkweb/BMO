@@ -91,6 +91,7 @@ class BmoApi(private var baseUrl: String) {
         val request = Request.Builder()
             .url("$baseUrl/api/conversations/$conversationId/messages")
             .post(JSONObject().put("content", content).toString().toRequestBody(JSON))
+            .withLocation()
             .build()
         val assembled = StringBuilder()
         var emotion = ""
@@ -216,6 +217,22 @@ class BmoApi(private var baseUrl: String) {
 
     fun musicUrl(trackId: String): String = "$baseUrl/api/music/$trackId"
 
+    fun musicPlaying(): Boolean {
+        return getJson("/api/music/status").optString("state") == "playing"
+    }
+
+    fun holdMusic() {
+        postJson("/api/music/hold", JSONObject())
+    }
+
+    fun duckMusic() {
+        postJson("/api/music/duck", JSONObject())
+    }
+
+    fun releaseMusic() {
+        postJson("/api/music/release", JSONObject())
+    }
+
     private fun parseConversation(body: JSONObject): Conversation {
         val messages = mutableListOf<ChatMessage>()
         val array = body.optJSONArray("messages") ?: JSONArray()
@@ -246,6 +263,12 @@ class BmoApi(private var baseUrl: String) {
             )
         }
         return events
+    }
+
+    private fun Request.Builder.withLocation(): Request.Builder {
+        val coordinates = DeviceLocation.coordinates() ?: return this
+        return header("X-BMO-Latitude", coordinates.first.toString())
+            .header("X-BMO-Longitude", coordinates.second.toString())
     }
 
     private fun getJson(path: String): JSONObject {

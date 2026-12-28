@@ -1,0 +1,22 @@
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:latest
+    container_name: bmo-music-assistant
+    restart: unless-stopped
+    ports:
+      - "8095:8095"
+      - "8097:8097"
+      - "8927:8927"
+    volumes:
+      - ../BMO/data/music-assistant:/data
+      - ../BMO/data/music:/media/music:ro
+    environment:
+      - LOG_LEVEL=info
+
+  ytmusic-potoken:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    container_name: bmo-ytmusic-potoken
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4416:4416"

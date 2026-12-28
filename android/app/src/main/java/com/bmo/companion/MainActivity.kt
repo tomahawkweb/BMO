@@ -26,11 +26,18 @@ class MainActivity : ComponentActivity() {
             viewModel.startTalk()
         }
         pendingTalk = false
+        ensureLocationPermission()
+    }
+    private val locationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        com.bmo.companion.data.DeviceLocation.refresh(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ensureMicPermission(startTalkAfter = false)
+        ensureLocationPermission()
         maybeReciteQuotes(intent)
         maybeReciteChristmas(intent)
         maybeAskText(intent)
@@ -67,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.bmo.companion.data.DeviceLocation.refresh(this)
         viewModel.onForeground()
     }
 
@@ -140,5 +148,18 @@ class MainActivity : ComponentActivity() {
             pendingTalk = startTalkAfter
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    private fun ensureLocationPermission() {
+        if (com.bmo.companion.data.DeviceLocation.hasPermission(this)) {
+            com.bmo.companion.data.DeviceLocation.refresh(this)
+            return
+        }
+        locationPermission.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ),
+        )
     }
 }

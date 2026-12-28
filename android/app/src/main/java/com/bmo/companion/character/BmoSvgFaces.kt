@@ -141,10 +141,37 @@ internal data class SvgTransform(
     val matrix: FloatArray? = null,
 )
 
-internal fun faceNameFor(snapshot: CharacterSnapshot): String = when {
+internal val MUSIC_FACES = listOf("Rosto-01", "Rosto-04", "Rosto-05", "Rosto-02")
+internal const val MUSIC_FACE_HOLD_MS = 2800
+internal const val MUSIC_FACE_FADE_MS = 1100
+internal const val MUSIC_FACE_STEP_MS = MUSIC_FACE_HOLD_MS + MUSIC_FACE_FADE_MS
+internal const val MUSIC_FACE_CYCLE_MS = MUSIC_FACE_STEP_MS * 4
+
+internal data class MusicFaceBlend(
+    val from: String,
+    val to: String,
+    val amount: Float,
+)
+
+internal fun musicFaceBlend(progress: Float): MusicFaceBlend {
+    val scaled = progress.coerceIn(0f, 0.999f) * MUSIC_FACES.size
+    val index = scaled.toInt()
+    val local = scaled - index
+    val hold = MUSIC_FACE_HOLD_MS.toFloat() / MUSIC_FACE_STEP_MS.toFloat()
+    val from = MUSIC_FACES[index]
+    val to = MUSIC_FACES[(index + 1) % MUSIC_FACES.size]
+    if (local <= hold) {
+        return MusicFaceBlend(from, to, 0f)
+    }
+    val raw = ((local - hold) / (1f - hold)).coerceIn(0f, 1f)
+    val eased = raw * raw * (3f - 2f * raw)
+    return MusicFaceBlend(from, to, eased)
+}
+
+internal fun faceNameFor(snapshot: CharacterSnapshot, musicFace: String = "Rosto-01"): String = when {
     snapshot.face == BmoCue.JokeThink && snapshot.state != BmoState.Speaking -> "Rosto-16"
     snapshot.face == BmoCue.JokeAfter && snapshot.state != BmoState.Speaking -> "Rosto-05"
-    snapshot.state == BmoState.Thinking -> "Rosto-17"
+    snapshot.state == BmoState.Thinking -> "Rosto-16"
     snapshot.state == BmoState.Listening -> "Rosto-15"
     snapshot.state == BmoState.Confused -> "Rosto-06"
     snapshot.state == BmoState.Happy || snapshot.state == BmoState.Sleeping -> "Rosto-04"
@@ -169,6 +196,7 @@ internal fun faceNameFor(snapshot: CharacterSnapshot): String = when {
         BmoState.Dizzy -> "Rosto-24"
         else -> "Rosto-01"
     }
+    snapshot.musicPlaying && snapshot.state == BmoState.Idle -> musicFace
     else -> "Rosto-01"
 }
 
@@ -194,9 +222,12 @@ internal fun DrawScope.drawSvgFace(
     mouthOnly: Boolean = false,
     hideMouth: Boolean = false,
     cornerRadius: Float = 0f,
+    alpha: Float = 1f,
 ) {
     val scaleX = dest.width / doc.width
     val scaleY = dest.height / doc.height
+    val fade = alpha.coerceIn(0f, 1f)
+    if (fade <= 0f) return
     val blinking = blink > 0.93f
     val clip = Path().apply {
         addRoundRect(RoundRect(dest, CornerRadius(cornerRadius, cornerRadius)))
@@ -214,11 +245,12 @@ internal fun DrawScope.drawSvgFace(
                 hideMouth = hideMouth,
                 blinking = blinking && !mouthOnly,
                 eyes = eyes,
+                inheritedOpacity = fade,
             )
             if (blinking && !mouthOnly) {
                 eyes.forEach { eye ->
                     drawOval(
-                        color = BmoFace,
+                        color = BmoFace.copy(alpha = fade),
                         topLeft = Offset(eye.cx - eye.rx * 1.18f, eye.cy - eye.ry * 1.18f),
                         size = Size(eye.rx * 2.36f, eye.ry * 2.36f),
                     )
@@ -228,7 +260,7 @@ internal fun DrawScope.drawSvgFace(
                     }
                     drawPath(
                         path = lid,
-                        color = Color.Black,
+                        color = Color.Black.copy(alpha = fade),
                         style = Stroke(width = (eye.rx * 0.28f).coerceIn(8f, 16f), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }

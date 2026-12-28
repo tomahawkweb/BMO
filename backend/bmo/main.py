@@ -58,6 +58,7 @@ def create_app(home: Optional[BmoHome] = None, runtime: Optional[object] = None)
     app.state.engine = engine
     app.state.sessions = session_factory(engine)
     app.state.runtime = runtime if runtime is not None else choose_runtime(resolved)
+    app.state.music_listen = {"held": False, "ducked": False, "duck_volume": None, "allow_resume": True}
     mount_chat(app)
     mount_memory(app)
     mount_voice(app)

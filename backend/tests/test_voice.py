@@ -5,7 +5,13 @@ from fastapi.testclient import TestClient
 from bmo.home import BmoHome, ensure_layout
 from bmo.main import create_app
 from bmo.tools import ToolResult
-from bmo.voice import VoiceError, spoken_text, viseme_for_phoneme
+from bmo.voice import (
+    VoiceError,
+    pronounce_for_voice,
+    spoken_text,
+    viseme_for_phoneme,
+    whisper_dir,
+)
 
 
 class FakeRuntime:
@@ -39,6 +45,54 @@ def test_spoken_text_drops_links_and_keeps_the_source() -> None:
     assert "Woodford County" in spoken
     assert "Source: Wikipedia" in spoken
     assert "https://" not in spoken
+
+
+def test_spoken_text_keeps_the_name_bmo() -> None:
+    assert spoken_text("I am Beemo.") == "I am BMO."
+    assert spoken_text("BMO here.") == "BMO here."
+    assert spoken_text("Hey B.M.O.") == "Hey BMO."
+    assert pronounce_for_voice("Good evening, Daniel! BMO here.") == (
+        "Good evening, Daniel! Beemo here."
+    )
+    assert pronounce_for_voice("BMO is camera!") == "Beemo is camera!"
+
+
+def test_spoken_text_does_not_read_markdown_or_degree_symbols() -> None:
+    spoken = spoken_text("In Versailles, Kentucky, it's **35°F and mainly clear**, with 2 mph winds.")
+    assert spoken == "In Versailles, Kentucky, it's 35 degrees Fahrenheit and mainly clear, with 2 mph winds."
+    assert "*" not in spoken
+    assert "asterisk" not in spoken.lower()
+    assert "°" not in spoken
+    news = spoken_text("News briefing\n- Senate vote. Source: NPR.")
+    assert news == "News briefing Senate vote. Source: NPR."
+    assert not news.startswith("-")
+
+
+def test_speak_cleans_markdown_for_every_spoken_reply(tmp_path: Path) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    with TestClient(create_app(home, runtime=FakeRuntime())) as client:
+        body = client.post(
+            "/api/speak",
+            json={"text": "News: **Senate** vote, 12% turnout, and/or rain. [happy]"},
+        ).json()
+    assert body["reply"] == "News: Senate vote, 12 percent turnout, and/or rain."
+    assert "*" not in body["reply"]
+    assert "%" not in body["reply"]
+
+
+def test_whisper_prefers_the_better_english_model(tmp_path: Path) -> None:
+    home = BmoHome(root=tmp_path / "BMO", source="init")
+    ensure_layout(home)
+    tiny = home.models_dir / "speech-to-text" / "faster-whisper-tiny"
+    small = home.models_dir / "speech-to-text" / "faster-whisper-small.en"
+    tiny.mkdir(parents=True)
+    small.mkdir(parents=True)
+    (tiny / "model.bin").write_bytes(b"tiny")
+    (small / "model.bin").write_bytes(b"small")
+    chosen = whisper_dir(home)
+    assert chosen is not None
+    assert chosen.name == "faster-whisper-small.en"
 
 
 def test_closed_phonemes_map_to_a_closed_mouth() -> None:
